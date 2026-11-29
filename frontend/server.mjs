@@ -2,7 +2,8 @@
 //
 // * /api/*      streamed to the backend (no buffering, no body-size limit):
 //               plain HTTP, server-sent events, WebSocket upgrades, large uploads.
-// * /_astro/*   and other built client assets, served from dist/client.
+// * /_astro/*   and other built client assets, served from dist/client
+//               (files in frontend/public, .html pages included, are public).
 // * everything else is rendered by Astro (node adapter, middleware mode).
 //
 // Only node core modules are used for the proxy.
@@ -121,6 +122,7 @@ function proxyUpgrade(req, socket, head) {
 // ------------------------------------------------------------------ static assets
 
 const MIME = {
+  ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
