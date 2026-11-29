@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algoritmo del banchiere</title>
+<link rel="stylesheet" href="anim.css">
+</head>
+<body>
+<main>
+<h1>Algoritmo del banchiere</h1>
+<p class="sub">Cinque thread T0–T4, risorse A (10 istanze), B (5), C (7). Need = Max − Allocation.
+Frecce ← → o i pulsanti per scorrere i passi.</p>
+<div id="app"></div>
+</main>
+<script src="anim.js"></script>
+<script>
+const T0 = () => ({
+  alloc: [[0,1,0],[2,0,0],[3,0,2],[2,1,1],[0,0,2]],
+  vec:   [[7,4,3],[1,2,2],[6,0,0],[0,1,1],[4,3,1]],
+  avail: [3,3,2],
+});
+// stato dopo la concessione di (1,0,2) a T1
+const T1 = () => ({
+  alloc: [[0,1,0],[3,0,2],[3,0,2],[2,1,1],[0,0,2]],
+  vec:   [[7,4,3],[0,2,0],[6,0,0],[0,1,1],[4,3,1]],
+  avail: [2,3,0],
+});
+const ORD = [1,3,4,2,0];
+mount(document.getElementById("app"), [
+  { title: "Safety a t₀", kind: "need",
+    desc: "Si verifica che lo stato iniziale sia safe cercando un ordine in cui tutti i thread possono terminare.",
+    build() { const s = []; runCheck(s, T0(), ORD, "need"); return s; } },
+  { title: "T1 chiede (1,0,2)", kind: "need",
+    desc: "Algoritmo di richiesta a partire dallo stato iniziale: controlli, finta allocazione, safety.",
+    build() { const s = []; runRequest(s, T0(), 1, [1,0,2], ORD); return s; } },
+  { title: "poi T4 chiede (3,3,0)", kind: "need",
+    desc: "Stato dopo la concessione a T1 (Available = (2,3,0)). Le risorse richieste non sono disponibili.",
+    build() { const s = []; runRequest(s, T1(), 4, [3,3,0], ORD); return s; } },
+  { title: "poi T0 chiede (0,2,0)", kind: "need",
+    desc: "Stato dopo la concessione a T1. Le risorse ci sono, ma lo stato risultante è unsafe.",
+    build() { const s = []; runRequest(s, T1(), 0, [0,2,0], ORD); return s; } },
+]);
+</script>
+</body>
+</html>
