@@ -24,7 +24,12 @@ from ..services import blobs, projects
 from ..services import labs as lb
 from ..services import lessons as ls
 from . import apply as prop
-from .agent_tools import MAX_READ_LINES, ToolError, ToolResult, _clip, _int, _nearest, _obj, _str
+from .tooling import MAX_READ_LINES, ToolError, ToolResult
+from .tooling import clip as _clip
+from .tooling import int_arg as _int
+from .tooling import nearest as _nearest
+from .tooling import obj as _obj
+from .tooling import str_arg as _str
 
 _S = {"type": "string"}
 _I = {"type": "integer"}

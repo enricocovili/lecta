@@ -73,7 +73,7 @@ puts it at the end of the notes of the page asked about (a blank line after what
 and later goes into the text with «Integra appunti»; it is one step of the editor's history, so Ctrl+Z takes it out, and the
 editor scrolls to the page.
 The prompt is `lesson.system` (Settings → Prompt). Conversations belong to the lesson (`chat_sessions.lesson_id`), stay out of the
-course text's list and follow the lesson when it moves to another course. The turn is `agent._drive` on a bench made by
+course text's list and follow the lesson when it moves to another course. The turn is `turns.drive` on a bench made by
 `pipeline/lesson_agent.py` (tools in `pipeline/lesson_tools.py`); the chat API is the course assistant's
 ([AI-WORKSPACE.md](AI-WORKSPACE.md#the-lessons-assistant)).
 

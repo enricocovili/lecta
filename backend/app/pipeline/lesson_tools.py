@@ -18,7 +18,10 @@ from ..models import Lesson, LessonPage
 from ..services import blobs
 from ..services import lessons as ls
 from . import lab_tools
-from .agent_tools import ToolError, ToolResult, _clip, _int, _obj
+from .tooling import ToolError, ToolResult
+from .tooling import clip as _clip
+from .tooling import int_arg as _int
+from .tooling import obj as _obj
 
 _I = {"type": "integer"}
 

@@ -12,7 +12,7 @@ import difflib
 import io
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,24 +25,15 @@ from ..models import Chapter, Course, IngestItem, ProjectFile, SourceFile, Sourc
 from ..services import blobs, compile as compile_svc, latex, projects, retrieval, templates, texlog
 from ..services.projects import ProjectError
 from . import apply as prop, pdfextract
+from .tooling import MAX_READ_LINES, MAX_RESULT_CHARS, ToolError, ToolResult
+from .tooling import clip as _clip
+from .tooling import int_arg as _int
+from .tooling import nearest as _nearest
+from .tooling import obj as _obj
+from .tooling import str_arg as _str
 
-MAX_RESULT_CHARS = 30_000
-MAX_READ_LINES = 1200
 _HEADING_LINE = re.compile(r"^\s*\\(chapter|section|subsection|subsubsection)\*?\s*(?:\[[^\]]*\])?\s*\{(.*)\}\s*(?:\\label\{[^}]*\})?\s*$")
 _FORBIDDEN = re.compile(r"\\(write18|immediate\s*\\write|openout|openin|directlua|ShellEscape)\b|\\usepackage(\[[^\]]*\])?\{shellesc\}")
-
-
-class ToolError(Exception):
-    """A problem the model can fix (bad path, text not found, …)."""
-
-
-@dataclass
-class ToolResult:
-    text: str
-    summary: str = ""
-    ok: bool = True
-    images: list[dict[str, Any]] = field(default_factory=list)  # [{blob, mime, width, height, label}]
-    wrote: bool = False
 
 
 @dataclass
@@ -61,10 +52,6 @@ READ_TOOLS = ("course_overview", "list_files", "read_file", "grep", "find_relate
               "view_source_page", "view_image", "check_build")
 WRITE_TOOLS = ("write_file", "edit_file", "extract_source_image", "delete_file", "rename_file", "create_chapter", "delete_chapter",
                "move_chapter", "rename_chapter")
-
-
-def _obj(props: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
-    return {"type": "object", "properties": props, "required": required or []}
 
 
 _S = {"type": "string"}
@@ -153,31 +140,6 @@ def fence(ctx: ToolContext, text: str, label: str) -> str:
     from ..services import prompts
 
     return prompts.fence(text, ctx.nonce, label)
-
-
-def _clip(text: str, limit: int = MAX_RESULT_CHARS) -> str:
-    return text if len(text) <= limit else text[:limit] + f"\n… (tagliato: {len(text) - limit} caratteri in più)"
-
-
-def _int(args: dict[str, Any], key: str, default: int | None = None) -> int | None:
-    v = args.get(key)
-    if v is None or v == "":
-        return default
-    try:
-        return int(v)
-    except (TypeError, ValueError) as e:
-        raise ToolError(f"{key} must be an integer") from e
-
-
-def _str(args: dict[str, Any], key: str, required: bool = True) -> str:
-    v = args.get(key)
-    if v is None:
-        if required:
-            raise ToolError(f"missing argument: {key}")
-        return ""
-    if not isinstance(v, str):
-        raise ToolError(f"{key} must be a string")
-    return v
 
 
 async def _course(db: AsyncSession, ctx: ToolContext, *, lock: bool = False) -> Course:
@@ -573,22 +535,6 @@ async def check_build(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
 
 
 # --------------------------------------------------------------------------- write tools
-
-
-def _nearest(text: str, search: str) -> str:
-    first = next((ln.strip() for ln in search.split("\n") if ln.strip()), "")
-    if not first:
-        return ""
-    lines = text.split("\n")
-    best, best_i = 0.0, -1
-    for i, ln in enumerate(lines):
-        r = difflib.SequenceMatcher(None, first, ln.strip()).ratio()
-        if r > best:
-            best, best_i = r, i
-    if best < 0.55:
-        return ""
-    a, b = max(0, best_i - 1), min(len(lines), best_i + 3)
-    return f" Il testo più simile è alla riga {best_i + 1}:\n" + "\n".join(lines[a:b])
 
 
 async def edit_file(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:

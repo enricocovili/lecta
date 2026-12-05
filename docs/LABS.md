@@ -117,7 +117,7 @@ when it moves to another course). It knows the open
 file; selecting lines and pressing **«Chiedi»** (next to «Commenta» over the selection) adds them as context. Quick actions:
 explain this file, find errors, comment the code, connect it to the theory.
 
-The turn is the course assistant's (`agent._drive`), prepared by `pipeline/lab_agent.py` with the prompt `lab.system`
+The turn is the shared one (`turns.drive`), prepared by `pipeline/lab_agent.py` with the prompt `lab.system`
 (editable in Settings → Prompt) and its own tools (`pipeline/lab_tools.py`):
 
 | reads | writes (not in «explain» mode) |

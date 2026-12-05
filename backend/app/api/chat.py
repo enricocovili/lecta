@@ -15,12 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_db
 from ..egress import gate
 from ..models import Chapter, ChatMessage, ChatSession, Course, Lab, LabFile, Lesson, LessonPage, User
-from ..pipeline import agent, lab_agent, lesson_agent
+from ..pipeline import agent, lab_agent, lesson_agent, turns
 from ..security.access import Access, chat_access, chats_visible, check
 
 router = APIRouter(dependencies=[Depends(chat_access)])
 
-message_out = agent.message_out
+message_out = turns.message_out
 
 
 def session_out(s: ChatSession, author: str | None = None) -> dict[str, Any]:
@@ -32,7 +32,7 @@ async def _author(db: AsyncSession, s: ChatSession) -> str | None:
     return (await db.execute(select(User.username).where(User.id == s.user_id))).scalar_one_or_none()
 
 
-def _running(s: ChatSession) -> agent.Turn | None:
+def _running(s: ChatSession) -> turns.Turn | None:
     if s.lesson_id:
         return lesson_agent.running_turn(s.lesson_id)
     return lab_agent.running_turn(s.lab_id) if s.lab_id else agent.running_turn(s.course_id)
@@ -202,7 +202,7 @@ async def _reply(db: AsyncSession, rid: int) -> ChatMessage:
 async def reply_events(rid: int, after: int = Query(0, ge=0), db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     """The events of a reply (text, tool, tool_done, change, done, error): replayed from the start or after `after`, then live."""
     m = await _reply(db, rid)
-    turn = agent.RUNS.get(rid)
+    turn = turns.RUNS.get(rid)
     if turn is None and m.status == "streaming":
         # The server restarted while this turn was running.
         m.status, m.error = "error", "interrotto: il server è stato riavviato"
@@ -216,7 +216,7 @@ async def reply_events(rid: int, after: int = Query(0, ge=0), db: AsyncSession =
             else:
                 yield _sse(None, "done", {"reply": final})
             return
-        async for seq, event, data in agent.stream_events(turn, after):
+        async for seq, event, data in turns.stream_events(turn, after):
             yield _sse(seq, event, data)
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
@@ -225,7 +225,7 @@ async def reply_events(rid: int, after: int = Query(0, ge=0), db: AsyncSession =
 @router.post("/chat/replies/{rid}/cancel")
 async def cancel_reply(rid: int, db: AsyncSession = Depends(get_db)) -> dict:
     await _reply(db, rid)
-    turn = agent.RUNS.get(rid)
+    turn = turns.RUNS.get(rid)
     if turn is None or turn.finished:
         return {"ok": True, "running": False}
     turn.cancel = True

@@ -1,4 +1,4 @@
-"""The lab assistant: the course assistant's turn (agent._drive) on a lesson's laboratory. It reads the lab's files, comments
+"""The lab assistant: an assistant's turn (turns.drive) on a lesson's laboratory. It reads the lab's files, comments
 and notes, the theory lesson and its chapter; it changes the lab's text files and adds comments when asked. Changes are
 applied at once; the turn's first write snapshots the lab (files by version, text in the blob store, the comment ids), so the
 whole turn can be undone in one click.
@@ -20,8 +20,8 @@ from ..models import ChatMessage, ChatSession, Lab, LabComment, LabFile, Lesson
 from ..services import blobs, prompts
 from ..services import labs as lb
 from ..services import settings as settings_svc
-from . import agent
 from . import lab_tools as tools
+from . import turns
 
 MODE_NOTES = {
     "ask": "Mode: ask. Decide from the request: explain without touching anything when the user asks a question; change the lab's files with the tools when they ask for a change.",
@@ -30,8 +30,8 @@ MODE_NOTES = {
 }
 
 
-def running_turn(lab_id: int) -> agent.Turn | None:
-    return next((t for t in agent.RUNS.values() if t.lab_id == lab_id and not t.finished), None)
+def running_turn(lab_id: int) -> turns.Turn | None:
+    return next((t for t in turns.RUNS.values() if t.lab_id == lab_id and not t.finished), None)
 
 
 # --------------------------------------------------------------------------- snapshots, change summary, undo
@@ -67,7 +67,7 @@ def summarize(pre: dict[str, Any], cur: dict[str, Any], comment_files: dict[str,
             op = "modify"
         else:
             op = "comment"
-        added, removed, hunks = agent._diff(_text(before["blob"]) if before else [], _text(now["blob"])) if op != "comment" else (0, 0, [])
+        added, removed, hunks = turns.diff(_text(before["blob"]) if before else [], _text(now["blob"])) if op != "comment" else (0, 0, [])
         out.append({"path": now["path"], "file_id": int(fid), "chapter_id": None, "op": op, "added": added, "removed": removed, "hunks": hunks, "comments": added_comments})
     return {"files": out}
 
@@ -139,7 +139,7 @@ def _user_parts(ctx: tools.LabContext, content: str, scope: dict[str, Any], open
     return parts
 
 
-async def _prepare(turn: agent.Turn, user_msg_id: int) -> agent.Bench:
+async def _prepare(turn: turns.Turn, user_msg_id: int) -> turns.Bench:
     reply_id = turn.reply_id
     state: dict[str, Any] = {"pre": None}
     async with SessionLocal() as db:
@@ -160,7 +160,7 @@ async def _prepare(turn: agent.Turn, user_msg_id: int) -> agent.Bench:
         overview = await tools.lab_overview(ctx, {})
         system = "\n\n".join([base, MODE_NOTES[mode], f"Current state of the lab (lab_overview at the start of this turn):\n{overview.text}\n"
                                                       f"Today is {datetime.now(UTC).strftime('%Y-%m-%d')}."])
-        messages = await agent._history(db, session.id, user_msg.id)
+        messages = await turns.history(db, session.id, user_msg.id)
         messages.append(Message(role="user", parts=_user_parts(ctx, user_msg.content, scope, open_file)))
         meta = {"agent": True, "lab": True, "mode": mode, "user_message": user_msg.content, "selection": scope.get("selection"),
                 "file_path": open_file.path if open_file else first_text}
@@ -174,11 +174,11 @@ async def _prepare(turn: agent.Turn, user_msg_id: int) -> agent.Bench:
         async with SessionLocal() as db:
             cur = await snapshot(db, lab_id)
             summary = summarize(state["pre"], cur, await _comment_files(db, state["pre"], cur))
-        await agent._save(reply_id, change={"status": "applied", **summary, "pre": state["pre"], "post": cur})
+        await turns.save(reply_id, change={"status": "applied", **summary, "pre": state["pre"], "post": cur})
         await turn.emit("change", {"files": summary["files"]})
 
     ctx.before_write, ctx.after_write = before_write, after_write
-    return agent.Bench(
+    return turns.Bench(
         system=system, messages=messages, meta=meta, mode=mode, specs=tools.specs_for(mode),
         run_tool=lambda name, args: tools.run_tool(ctx, name, args), label_for=tools.label_for,
         gctx=gate.GateContext(chat_session_id=session_id, course_id=course_id, title="Assistente del laboratorio"),
@@ -186,9 +186,9 @@ async def _prepare(turn: agent.Turn, user_msg_id: int) -> agent.Bench:
     )
 
 
-async def start_turn(session: ChatSession, user_msg: ChatMessage, reply: ChatMessage) -> agent.Turn:
-    agent._purge()
-    turn = agent.Turn(reply_id=reply.id, session_id=session.id, course_id=session.course_id, lab_id=session.lab_id)
-    agent.RUNS[reply.id] = turn
-    turn.task = asyncio.get_running_loop().create_task(agent._drive(turn, lambda: _prepare(turn, user_msg.id)))
+async def start_turn(session: ChatSession, user_msg: ChatMessage, reply: ChatMessage) -> turns.Turn:
+    turns.purge()
+    turn = turns.Turn(reply_id=reply.id, session_id=session.id, course_id=session.course_id, lab_id=session.lab_id)
+    turns.RUNS[reply.id] = turn
+    turn.task = asyncio.get_running_loop().create_task(turns.drive(turn, lambda: _prepare(turn, user_msg.id)))
     return turn

@@ -1,4 +1,4 @@
-"""The lesson assistant: the course assistant's turn (agent._drive) on a lesson, to explain what a slide says. It only answers:
+"""The lesson assistant: an assistant's turn (turns.drive) on a lesson, to explain what a slide says. It only answers:
 nothing in the course or the lesson is changed (the student brings an answer into the page's notes from the editor).
 
 Every question comes with the whole lesson in the prompt (each page's slide text, typed notes, whether it carries
@@ -19,12 +19,12 @@ from ..egress.schemas import Message, Part
 from ..models import ChatMessage, ChatSession, Course
 from ..services import prompts
 from ..services import settings as settings_svc
-from . import agent
 from . import lesson_tools as tools
+from . import turns
 
 
-def running_turn(lesson_id: int) -> agent.Turn | None:
-    return next((t for t in agent.RUNS.values() if t.lesson_id == lesson_id and not t.finished), None)
+def running_turn(lesson_id: int) -> turns.Turn | None:
+    return next((t for t in turns.RUNS.values() if t.lesson_id == lesson_id and not t.finished), None)
 
 
 def window(n: int, index: int, radius: int = tools.WINDOW) -> list[int]:
@@ -52,7 +52,7 @@ async def _user_parts(ctx: tools.LessonContext, lesson: Any, pages: list[dict[st
     return parts
 
 
-async def _prepare(turn: agent.Turn, user_msg_id: int) -> agent.Bench:
+async def _prepare(turn: turns.Turn, user_msg_id: int) -> turns.Bench:
     async with SessionLocal() as db:
         user_msg = await db.get(ChatMessage, user_msg_id)
         session = await db.get(ChatSession, user_msg.session_id)
@@ -77,7 +77,7 @@ async def _prepare(turn: agent.Turn, user_msg_id: int) -> agent.Bench:
             "page": tools.tag(pages, index) if index is not None else None,
             "pictures": [p.label for p in messages[-1].parts if p.type == "image"], "pages": len(pages),
             "area": next((f"{p.width}×{p.height}" for p in messages[-1].parts if p.type == "image" and (p.label or "").endswith("area picked")), None)}
-    return agent.Bench(
+    return turns.Bench(
         system=system, messages=messages, meta=meta, mode="explain", specs=tools.SPECS,
         run_tool=lambda name, args: tools.run_tool(ctx, name, args), label_for=tools.label_for,
         gctx=gate.GateContext(chat_session_id=session_id, course_id=ctx.course_id, title="Assistente della lezione"),
@@ -85,9 +85,9 @@ async def _prepare(turn: agent.Turn, user_msg_id: int) -> agent.Bench:
     )
 
 
-async def start_turn(session: ChatSession, user_msg: ChatMessage, reply: ChatMessage) -> agent.Turn:
-    agent._purge()
-    turn = agent.Turn(reply_id=reply.id, session_id=session.id, course_id=session.course_id, lesson_id=session.lesson_id)
-    agent.RUNS[reply.id] = turn
-    turn.task = asyncio.get_running_loop().create_task(agent._drive(turn, lambda: _prepare(turn, user_msg.id)))
+async def start_turn(session: ChatSession, user_msg: ChatMessage, reply: ChatMessage) -> turns.Turn:
+    turns.purge()
+    turn = turns.Turn(reply_id=reply.id, session_id=session.id, course_id=session.course_id, lesson_id=session.lesson_id)
+    turns.RUNS[reply.id] = turn
+    turn.task = asyncio.get_running_loop().create_task(turns.drive(turn, lambda: _prepare(turn, user_msg.id)))
     return turn
