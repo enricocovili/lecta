@@ -169,28 +169,11 @@ body.ws-page {
   align-items: center;
   gap: 0.3rem;
 }
-.rail-label-btn {
-  width: 100%;
-  background: none;
-  border: 0;
-  font-family: inherit;
-  cursor: pointer;
-  text-align: left;
-}
-.rail-label-btn:hover {
-  color: var(--fg);
-}
-.rail-count {
-  margin-left: auto;
-  font-size: 0.75rem;
-  letter-spacing: 0;
-}
 .rail-none {
   padding: 0 0.5rem;
 }
 .rail-list,
-.rail-secs,
-.rail-sources {
+.rail-secs {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -333,25 +316,6 @@ body.ws-page {
   margin-top: 1.4rem;
   padding-top: 0.9rem;
   border-top: 1px solid var(--border);
-}
-.rail-sources {
-  margin: 0.15rem 0 0.4rem;
-}
-.rail-sources a {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.3rem 0.5rem;
-  border-radius: 6px;
-  color: var(--fg);
-  font-size: 0.85rem;
-}
-.rail-sources a:hover {
-  background: var(--bg-sunken);
-  text-decoration: none;
-}
-.rail-sources a .icon {
-  color: var(--fg-muted);
 }
 .rail-import {
   width: 100%;

@@ -98,35 +98,3 @@ async def test_active_job_cannot_be_deleted(admin):
     assert (await admin.delete(f"/api/jobs/{job_id}")).status_code == 409
     await admin.post(f"/api/jobs/{job_id}/cancel")
     assert (await admin.delete(f"/api/jobs/{job_id}")).status_code == 200
-
-
-async def test_bulk_delete_with_purge_removes_test_outputs(admin):
-    from app.models import Course, IngestItem, SourceFile, Upload
-    from app.security.auth import user_by_username
-
-    from .conftest import ADMIN_USER
-
-    async with SessionLocal() as db:
-        course = Course(name="Purge test", slug="purge-test", owner_id=(await user_by_username(db, ADMIN_USER)).id)
-        db.add(course)
-        await db.flush()
-        jobs = [Job(kind="ingest", title=f"test {n}", status="cancelled") for n in range(2)]
-        db.add_all(jobs)
-        await db.flush()
-        up = Upload(status="failed", job_id=jobs[0].id)
-        db.add(up)
-        await db.flush()
-        sf = SourceFile(upload_id=up.id, name="x.pdf", kind="pdf")
-        db.add(sf)
-        await db.flush()
-        db.add(IngestItem(job_id=jobs[0].id, upload_id=up.id, source_file_id=sf.id, key="i1", kind="slide", label="x.pdf · p. 1", position=1))
-        await db.commit()
-        ids = [j.id for j in jobs]
-        up_id = up.id
-    r = await admin.post("/api/jobs/delete", json={"status": "cancelled", "purge": True})
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert set(ids) <= set(body["deleted"]) and body["uploads"] == 1
-    async with SessionLocal() as db:
-        assert await db.get(Upload, up_id) is None
-        assert not (await db.execute(select(IngestItem).where(IngestItem.job_id == ids[0]))).first()

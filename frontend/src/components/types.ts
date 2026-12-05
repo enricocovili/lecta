@@ -77,7 +77,6 @@ export interface TreeCourse {
   chapters: { id: number; title: string; path: string; position: number }[];
   /** ok | working | error */
   status?: string;
-  sources?: number;
   owner_id?: number | null;
   owner?: string | null;
   /** The user may change it (and add lessons to it). */

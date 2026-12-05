@@ -1,12 +1,10 @@
 """Lessons: the live-notes workspace. Slides (PDF) with typed Markdown notes and pen strokes per page,
-saved as they are written; then "generate" hands the lesson to the import, which writes the course text
-from the notes and the annotated slides."""
+saved as they are written."""
 
 from __future__ import annotations
 
 import asyncio
 import io
-import json
 import os
 import re
 import secrets
@@ -23,17 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import config
 from ..db import get_db
-from ..models import Chapter, ChatSession, Course, Job, Lab, Lesson, LessonMark, LessonPage, LessonPlace, LessonShare, Upload
+from ..models import Chapter, ChatSession, Course, Lab, Lesson, LessonMark, LessonPage, LessonPlace, LessonShare
 from ..security.access import Access, can_write, check, private_access, readable
 from ..security.auth import require_admin
 from ..services import blobs
-from ..services import jobs as jobs_svc
-from ..services import labs as labs_svc
 from ..services import lessons as ls
 from ..services import settings as settings_svc
 from ..services.texttools import slugify
 from . import labs
-from .courses import GUIDELINES_MAX
 
 router = APIRouter(dependencies=[Depends(private_access)])
 # Share links open a lesson to anybody: admins only, checked before the lesson so others get 403.
@@ -65,8 +60,8 @@ def page_out(p: LessonPage, marks: set[int] | None = None) -> dict[str, Any]:
 def lesson_out(lesson: Lesson, course_name: str | None = None, stats: dict[str, int] | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": lesson.id, "course_id": lesson.course_id, "number": lesson.number, "title": lesson.title, "status": lesson.status, "has_pdf": bool(lesson.pdf_blob),
-        "pdf_name": lesson.pdf_name, "pdf_pages": lesson.pdf_pages, "generated_at": lesson.generated_at,
-        "last_result": lesson.last_result, "chapter_id": lesson.chapter_id, "created_at": lesson.created_at, "updated_at": lesson.updated_at,
+        "pdf_name": lesson.pdf_name, "pdf_pages": lesson.pdf_pages,
+        "chapter_id": lesson.chapter_id, "created_at": lesson.created_at, "updated_at": lesson.updated_at,
     }
     if course_name is not None:
         out["course_name"] = course_name
@@ -166,7 +161,6 @@ async def get_lesson(lesson_id: int, pages: bool = True, acc: Access = Depends(p
     course = await db.get(Course, lesson.course_id)
     out = lesson_out(lesson, course.name if course else None)
     out["can_write"] = course is not None and can_write(acc.user, course)
-    out["course_guidelines"] = (course.guidelines or "") if course else ""
     chapter = await db.get(Chapter, lesson.chapter_id) if lesson.chapter_id else None
     out["chapter"] = {"id": chapter.id, "title": chapter.title, "position": chapter.position} if chapter else None
     out["lab"] = (await labs.lab_counts(db, [lesson.id])).get(lesson.id)
@@ -542,79 +536,3 @@ async def bundle_zip(lesson_id: int, db: AsyncSession = Depends(get_db)) -> Resp
         z.writestr(zipfile.ZipInfo(f"{stem}.pdf", date_time=now), pdf, compress_type=zipfile.ZIP_DEFLATED)
         z.writestr(zipfile.ZipInfo(f"{stem}.md", date_time=now), md.encode(), compress_type=zipfile.ZIP_DEFLATED)
     return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{stem}.zip"'})
-
-
-# --------------------------------------------------------------------------- generate the text
-
-
-class GenerateIn(BaseModel):
-    # What the student wants from the text of this subject. None = leave it as saved for the course;
-    # "" = none (the AI decides).
-    guidelines: str | None = Field(None, max_length=GUIDELINES_MAX)
-    save_guidelines: bool = True
-    chapter_id: int | None = None  # continue this chapter instead of the default
-    # Without a chapter: "update" (the chapter this lesson already lives in, its section rewritten to match the lesson now),
-    # "new_chapter" (one lesson, one chapter) or "auto" (Lecta compares with the existing chapters).
-    # Left out: "update" when the lesson has a chapter, else "new_chapter".
-    placement: Literal["update", "new_chapter", "auto"] | None = None
-    # Set the lesson «Completata» once its text is written into a chapter (the dialog's tick, on by default).
-    mark_completed: bool = True
-    # Bring the comments of the lesson's lab into the text (the dialog's tick, on when the lab has comments).
-    lab_comments: bool = False
-
-
-@router.post("/lessons/{lesson_id}/generate")
-async def generate(lesson_id: int, body: GenerateIn, acc: Access = Depends(private_access), db: AsyncSession = Depends(get_db)) -> dict:
-    lesson = await _lesson(db, lesson_id)
-    course = await _course(db, lesson.course_id, acc)
-    pages = await _pages(db, lesson.id)
-    if not lesson.pdf_blob and not any(p.notes.strip() or p.ink for p in pages):
-        raise HTTPException(status_code=400, detail="La lezione è vuota: scrivi qualche appunto o carica le slide")
-    chapter_id, placement = body.chapter_id, body.placement
-    if chapter_id is not None:
-        ch = await db.get(Chapter, chapter_id)
-        if ch is None or ch.course_id != course.id:
-            raise HTTPException(status_code=404, detail="Not Found")
-    elif placement in (None, "update"):
-        # The lesson's text already lives in a chapter: the new version goes there, integrated with what is in it.
-        own = await db.get(Chapter, lesson.chapter_id) if lesson.chapter_id else None
-        if own is not None and own.course_id == course.id:
-            chapter_id = own.id
-        elif placement == "update":
-            raise HTTPException(status_code=409, detail="Il testo di questa lezione non è ancora in nessun capitolo")
-        placement = "new_chapter" if chapter_id is None else placement
-    running = (
-        await db.execute(select(Job.id).where(Job.kind == "ingest", Job.status.in_(jobs_svc.ACTIVE), Job.payload["lesson_id"].astext == str(lesson.id)).limit(1))
-    ).scalar_one_or_none()
-    if running is not None:
-        raise HTTPException(status_code=409, detail="Il testo di questa lezione si sta già generando")
-
-    if body.guidelines is not None:
-        text = body.guidelines.strip()
-        if body.save_guidelines:
-            course.guidelines = text or None
-    else:
-        text = (course.guidelines or "").strip()
-
-    snapshot = {
-        "lesson_id": lesson.id, "title": lesson.title, "pdf_blob": lesson.pdf_blob, "pdf_name": lesson.pdf_name, "pdf_pages": lesson.pdf_pages,
-        "pages": [{"position": p.position, "kind": p.kind, "slide_page": p.slide_page, "ratio": p.ratio, "notes": p.notes, "ink": p.ink} for p in pages],
-    }
-    if body.lab_comments:
-        lab_id = (await db.execute(select(Lab.id).where(Lab.lesson_id == lesson.id))).scalar_one_or_none()
-        if lab_id is not None:
-            snapshot["lab_comments"] = await labs_svc.lesson_comments_markdown(db, lab_id)
-    snap_blob = blobs.put_bytes(json.dumps(snapshot, ensure_ascii=False).encode())
-    up = Upload(status="queued", target_course_id=course.id, target_chapter_id=chapter_id, note=f"Lezione: {lesson.title}"[:2000], via="lesson")
-    db.add(up)
-    await db.flush()
-    (config.data_dir / "uploads" / str(up.id)).mkdir(parents=True, exist_ok=True)
-    job = await jobs_svc.enqueue(
-        db, "ingest", {"upload_id": up.id, "lesson_id": lesson.id, "lesson_snapshot": snap_blob, "guidelines": text,
-         "mark_completed": body.mark_completed, **({"placement": placement} if chapter_id is None else {})},
-        title=f"Lezione: {lesson.title}"[:200], priority="ingest", course_id=course.id, user_id=acc.user.id, commit=False,
-    )
-    up.job_id = job.id
-    await db.commit()
-    return {"job_id": job.id, "upload_id": up.id}
-

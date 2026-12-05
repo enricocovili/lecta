@@ -1,5 +1,4 @@
-"""Lessons: pages with typed notes and pen strokes saved as they are written, the annotated downloads, and
-the lesson as the input of the import (annotated slides, handwritten pages, notes as the backbone, guidelines)."""
+"""Lessons: pages with typed notes and pen strokes saved as they are written, and the annotated downloads."""
 
 from __future__ import annotations
 
@@ -9,14 +8,7 @@ import zipfile
 import fitz
 import pytest
 from PIL import Image, ImageChops, ImageOps
-from sqlalchemy import select
-
-from app.models import Course
-from app.pipeline import compose
 from app.services import lessons as ls
-
-from .conftest import wait_job
-from .test_ingest_e2e import setup_fake
 
 
 def stroke(t="pen", c="#d32f2f", w=0.006, pts=((0.1, 0.1), (0.5, 0.1), (0.5, 0.3))):
@@ -153,29 +145,15 @@ def test_notes_are_one_section_per_slide():
     assert ls.page_label([{"kind": "blank"}, {"kind": "slide", "slide_page": 1}], 0) == "Pagina aggiunta all'inizio"
 
 
-def test_deleted_slides_are_left_out_of_the_pdf_and_the_numbering(tmp_path):
-    pdf = tmp_path / "s.pdf"
-    pdf.write_bytes(slides_pdf(4))
-    pages = [
-        {"kind": "slide", "slide_page": 1, "notes": "uno"}, {"kind": "slide", "slide_page": 3, "notes": "tre"},
-        {"kind": "blank", "slide_page": None, "notes": "extra"}, {"kind": "slide", "slide_page": 4, "notes": ""},
-    ]
-    numbered, keep = ls.renumber_slides(pages)
-    assert keep == [1, 3, 4] and [p["slide_page"] for p in numbered] == [1, 2, None, 3]
-    assert "## Slide 2\n\ntre" in ls.notes_markdown("L", numbered) and "dopo la slide 2" in ls.notes_markdown("L", numbered)
-    out = fitz.open(stream=ls.subset_pdf(pdf, keep), filetype="pdf")
-    assert out.page_count == 3 and "Slide 3" in out[1].get_text() and "Slide 4" in out[2].get_text()
-
-
 def test_strokes_are_drawn_on_the_page(tmp_path):
     pdf = tmp_path / "s.pdf"
     pdf.write_bytes(slides_pdf(1))
-    plain = ls.render_slide(pdf, 1, [], side=600)
-    inked = ls.render_slide(pdf, 1, [stroke(), stroke("hl", "#ffeb3b", 0.03, ((0.1, 0.2), (0.6, 0.2)))], side=600)
+    strokes = [stroke(), stroke("hl", "#ffeb3b", 0.03, ((0.1, 0.2), (0.6, 0.2)))]
+    plain, inked, blank = ls.render_pages(pdf, [{"kind": "slide", "slide_page": 1, "ink": []}, {"kind": "slide", "slide_page": 1, "ink": strokes},
+                                                {"kind": "blank", "ratio": 1.4142, "ink": [stroke()]}], [600, 600, 500])
     assert plain.size == inked.size == (600, 424)
     box = ImageChops.difference(plain, inked).getbbox()
     assert box is not None and box[0] < 100 and box[2] > 250
-    blank = ls.render_blank(1.4142, [stroke()], side=500)
     assert blank.size == (354, 500) and blank.getextrema() != ((255, 255),) * 3
 
 
@@ -439,156 +417,6 @@ async def test_deleting_the_course_deletes_its_lessons(admin):
     r = await admin.post(f"/api/courses/{course['id']}/delete", json={"confirm_slug": course["slug"]})
     assert r.status_code == 200
     assert (await admin.get(f"/api/lessons/{lesson['id']}")).status_code == 404
-
-
-# --------------------------------------------------------------------------- generating the text
-
-
-async def test_empty_lesson_cannot_be_generated(admin):
-    _, lesson = await new_lesson(admin, n=0)
-    r = await admin.post(f"/api/lessons/{lesson['id']}/generate", json={})
-    assert r.status_code == 400
-
-
-async def test_generating_a_lesson_writes_the_course_text(admin, worker, monkeypatch):
-    await setup_fake(admin)
-    seen: list[str] = []
-    real_ai = compose.ai
-
-    async def spy(ctx, req, **kw):  # noqa: ANN001
-        if req.task == "notes.compose":
-            seen.append("\n".join(p.text or "" for m in req.messages for p in m.parts if p.type == "text"))
-        return await real_ai(ctx, req, **kw)
-
-    monkeypatch.setattr(compose, "ai", spy)
-
-    course, lesson = await new_lesson(admin, title="Campionamento", n=3)
-    lid, pages = lesson["id"], lesson["pages"]
-    assert lesson["status"] == "working"
-    await admin.put(f"/api/lessons/{lid}/pages/{pages[0]['id']}", json={"notes": "- la frequenza di campionamento deve superare 2B"})
-    await admin.put(f"/api/lessons/{lid}/pages/{pages[1]['id']}", json={"ink": [stroke(), stroke("hl", "#ffeb3b", 0.03, ((0.1, 0.4), (0.7, 0.4)))]})
-    extra = (await admin.post(f"/api/lessons/{lid}/pages", json={"after_page_id": pages[2]["id"]})).json()
-    await admin.put(f"/api/lessons/{lid}/pages/{extra['id']}", json={"notes": "esempio: musica a 44.1 kHz", "ink": [stroke(pts=((0.2, 0.2), (0.8, 0.5)))]})
-
-    guide = "Scrivi in modo discorsivo, con un esempio per ogni definizione."
-    r = await admin.post(f"/api/lessons/{lid}/generate", json={"guidelines": guide})
-    assert r.status_code == 200, r.text
-    job_id = r.json()["job_id"]
-    # A second press while it runs is refused.
-    assert (await admin.post(f"/api/lessons/{lid}/generate", json={})).status_code == 409
-    j = await wait_job(admin, job_id, timeout=300)
-    assert j["status"] == "succeeded", (j["error"], [x["message"] for x in j.get("logs", [])[-15:]])
-
-    manifest = (await admin.get(f"/api/jobs/{job_id}/ingest")).json()
-    by_kind = {}
-    for it in manifest["items"]:
-        by_kind.setdefault(it["kind"], []).append(it)
-    # The slide with strokes goes to the reading step as a picture, the page written by hand as handwriting.
-    annotated = [i for i in manifest["items"] if i["page"] == 2]
-    assert annotated and annotated[0]["kind"] == "page_image" and "handwriting of the student" in annotated[0]["meta"]["why"]
-    assert len(by_kind["handwritten"]) == 1 and len(by_kind["markdown"]) == 1
-    assert by_kind["markdown"][0]["title"] == "Campionamento"
-    assert "Slide 1" in by_kind["markdown"][0]["text"] and "Pagina aggiunta dopo la slide 3" in by_kind["markdown"][0]["text"]
-    # One lesson → one group → one chapter in the lesson's course.
-    assert len(manifest["results"]) == 1 and manifest["results"][0]["type"] == "new_chapter"
-    assert manifest["results"][0]["course_id"] == course["id"]
-    assert len(seen) == 1 and guide in seen[0] and "Slide 1" in seen[0]
-
-    detail = (await admin.get(f"/api/courses/{course['id']}")).json()
-    assert detail["guidelines"] == guide and len(detail["chapters"]) == 1
-    text = (await admin.get(f"/api/courses/{course['id']}/files/content", params={"path": detail["chapters"][0]["path"]})).json()["content"]
-    assert "2B" in text
-
-    done = (await admin.get(f"/api/lessons/{lid}")).json()
-    assert done["generated_at"] and done["last_result"]["job_id"] == job_id
-    assert done["status"] == "completed"  # merged into the notes
-    assert done["last_result"]["chapters"][0]["chapter_id"] == detail["chapters"][0]["id"]
-    assert done["course_guidelines"] == guide
-
-    # Running it again without guidelines in the request keeps the saved ones; with an empty text and «save» it clears them.
-    r = await admin.post(f"/api/lessons/{lid}/generate", json={"chapter_id": detail["chapters"][0]["id"]})
-    j2 = await wait_job(admin, r.json()["job_id"], timeout=300)
-    assert j2["status"] == "succeeded" and j2["result"]["groups"][0]["type"] == "append"
-    assert len(seen) == 2 and guide in seen[1]
-    r = await admin.post(f"/api/lessons/{lid}/generate", json={"guidelines": "", "chapter_id": detail["chapters"][0]["id"]})
-    j3 = await wait_job(admin, r.json()["job_id"], timeout=300)
-    assert j3["status"] == "succeeded" and len(seen) == 3 and guide not in seen[2] and "guidelines for writing this subject" not in seen[2]
-    assert any("nessuna linea guida" in x["message"] for x in j3["logs"])
-    assert (await admin.get(f"/api/courses/{course['id']}")).json()["guidelines"] == ""
-
-    # The lesson lives in its chapter now: generating again updates that chapter (no second chapter), its section is
-    # rewritten in place and the previous version goes to the writing step.
-    assert done["chapter"]["id"] == detail["chapters"][0]["id"]
-    r = await admin.post(f"/api/lessons/{lid}/generate", json={})
-    j4 = await wait_job(admin, r.json()["job_id"], timeout=300)
-    assert j4["status"] == "succeeded" and j4["result"]["groups"][0]["type"] == "append" and j4["result"]["groups"][0]["replaced"]
-    assert len((await admin.get(f"/api/courses/{course['id']}")).json()["chapters"]) == 1
-    assert "PREVIOUS VERSION" in seen[3] and "2B" in seen[3]
-
-    # A chapter of its own is still one request away.
-    r = await admin.post(f"/api/lessons/{lid}/generate", json={"placement": "new_chapter"})
-    j5 = await wait_job(admin, r.json()["job_id"], timeout=300)
-    assert j5["status"] == "succeeded" and j5["result"]["groups"][0]["type"] == "new_chapter"
-    assert len((await admin.get(f"/api/courses/{course['id']}")).json()["chapters"]) == 2
-    assert (await admin.get(f"/api/lessons/{lid}")).json()["chapter"]["id"] == j5["result"]["groups"][0]["chapter_id"]
-
-
-async def test_a_generation_can_leave_the_lesson_in_progress(admin, worker):
-    """«Segna la lezione come completata» off: the text is written but the lesson stays «In corso»; on (the default) completes it."""
-    await setup_fake(admin)
-    _, lesson = await new_lesson(admin, n=1)
-    lid = lesson["id"]
-    await admin.put(f"/api/lessons/{lid}/pages/{lesson['pages'][0]['id']}", json={"notes": "- un punto"})
-    j = await wait_job(admin, (await admin.post(f"/api/lessons/{lid}/generate", json={"mark_completed": False})).json()["job_id"], timeout=300)
-    assert j["status"] == "succeeded" and j["result"]["groups"][0]["type"] == "new_chapter"
-    done = (await admin.get(f"/api/lessons/{lid}")).json()
-    assert done["generated_at"] and done["chapter"] and done["status"] == "working"
-    j = await wait_job(admin, (await admin.post(f"/api/lessons/{lid}/generate", json={})).json()["job_id"], timeout=300)
-    assert j["status"] == "succeeded"
-    assert (await admin.get(f"/api/lessons/{lid}")).json()["status"] == "completed"
-
-
-async def test_editing_a_lesson_updates_its_section_of_the_chapter(admin, worker):
-    """A lesson already in the course text is updated in place: the rest of the chapter stays and the section isn't duplicated."""
-    await setup_fake(admin)
-    course, lesson = await new_lesson(admin, title="Filtri", n=1)
-    lid, page = lesson["id"], lesson["pages"][0]
-    assert (await admin.post(f"/api/lessons/{lid}/generate", json={"placement": "update"})).status_code in (400, 409)
-    await admin.put(f"/api/lessons/{lid}/pages/{page['id']}", json={"notes": "- il filtro passa basso lascia passare le basse frequenze"})
-    j = await wait_job(admin, (await admin.post(f"/api/lessons/{lid}/generate", json={})).json()["job_id"], timeout=300)
-    assert j["status"] == "succeeded", j["error"]
-    ch = (await admin.get(f"/api/courses/{course['id']}")).json()["chapters"][0]
-
-    async def text() -> str:
-        return (await admin.get(f"/api/courses/{course['id']}/files/content", params={"path": ch["path"]})).json()["content"]
-
-    first = await text()
-    assert first.count(f"% ==== Lecta: lezione {lid} ") == 1 and first.count(f"% ==== Lecta: fine lezione {lid}") == 1
-    assert "passa basso" in first
-    # The student writes in the chapter outside the lesson's section.
-    mine = first.rstrip() + "\n\n\\section{Una mia aggiunta}\nQuesto lo ho scritto io.\n"
-    assert (await admin.put(f"/api/courses/{course['id']}/files/content", json={"path": ch["path"], "content": mine})).status_code == 200
-
-    await admin.put(f"/api/lessons/{lid}/pages/{page['id']}", json={"notes": "- il filtro passa basso lascia passare le basse frequenze\n- il passa alto taglia le basse"})
-    j = await wait_job(admin, (await admin.post(f"/api/lessons/{lid}/generate", json={})).json()["job_id"], timeout=300)
-    assert j["status"] == "succeeded", j["error"]
-    assert len((await admin.get(f"/api/courses/{course['id']}")).json()["chapters"]) == 1
-    second = await text()
-    assert second.count(f"% ==== Lecta: lezione {lid} ") == 1 and second.count("passa basso lascia") == 1
-    assert "passa alto" in second and "Questo lo ho scritto io." in second
-
-
-async def test_guidelines_can_be_used_once_without_saving(admin, worker, db):
-    await setup_fake(admin)
-    course, lesson = await new_lesson(admin, n=1)
-    await admin.put(f"/api/lessons/{lesson['id']}/pages/{lesson['pages'][0]['id']}", json={"notes": "- un punto"})
-    await admin.patch(f"/api/courses/{course['id']}", json={"guidelines": "  Testo breve.  "})
-    r = await admin.post(f"/api/lessons/{lesson['id']}/generate", json={"guidelines": "Solo per questa volta.", "save_guidelines": False})
-    j = await wait_job(admin, r.json()["job_id"], timeout=300)
-    assert j["status"] == "succeeded" and any("linee guida della materia" in x["message"] for x in j["logs"])
-    row = (await db.execute(select(Course).where(Course.id == course["id"]))).scalar_one()
-    await db.refresh(row)
-    assert row.guidelines == "Testo breve."
 
 
 async def test_a_page_marked_not_understood_keeps_the_mark_for_whoever_marked_it(editor, admin, anon):

@@ -950,3 +950,16 @@ with an assistant that can touch everything. API contract in `docs/AI-WORKSPACE.
      `draft_notes` (dropped by migration 0035; its downgrade makes the empty table again), `workspace/DraftNotes.tsx` and
      the open-notes counts of the course lists. *Alternatives:* keeping the study text and only removing «Integra
      appunti» (the text would have no way in but the assistant, and its whole stack would stay to maintain).
+143. **«Integra appunti» goes: a lesson's notes no longer become the study text.** The import (DECISIONS 57–65, 88,
+     139–140) is removed whole: `api/uploads.py` and `/api/lessons/{id}/generate`, the pipeline that extracted, read,
+     wrote and placed the material (`pipeline/ingest`, `read`, `compose`, `apply`, `placement`, `analyze`,
+     `pdfextract`, `lesson`, `common`, `requests`), the source files with their viewer and the course assistant's
+     source tools (`list_sources`, `read_source`, `view_source_page`, `extract_source_image`), the vision,
+     handwriting, writing and classification roles with their prompts and settings, the lab's comments carried into
+     the text, and `generated_at` / `last_result` on the lessons. Migration 0036 drops `uploads`, `source_files`,
+     `source_links`, `ingest_items` and `ingest_figures`, the two lesson columns, the edited versions of the import's
+     prompts and the settings of its roles and steps; the downgrade makes the empty tables and columns again. The files
+     the imports left in the blob store and under `data/uploads/<n>` are not touched by it. `lessons.chapter_id` and
+     the markers around a lesson's section stay for the lessons already written into a chapter, until the study text
+     itself goes. *Alternatives:* keeping the pipeline unused (a large, untested surface); keeping the source files as
+     a reference library (nothing would add to it any more).

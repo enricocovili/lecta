@@ -792,13 +792,6 @@ body.ws-page .les {
   font-size: 0.82rem;
 }
 
-/* «Integra appunti» has no icon: its words stay on small screens too. */
-.les .wsb-review {
-  width: auto;
-  padding: 0 0.8rem;
-  white-space: nowrap;
-}
-
 /* The lesson's state (in corso / completata): a «Completata» switch for the owner, a pill in the read-only view. */
 .les-status-switch {
   display: inline-flex;

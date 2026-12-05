@@ -81,7 +81,7 @@ async def _provider(admin, url, *, name="Mock cloud", models=("mock-model",), en
     return r.json()
 
 
-def _req(key: str, text: str = "lecture notes", provider_id=None, model="mock-model", json_output=True, role="writing") -> EgressRequest:
+def _req(key: str, text: str = "lecture notes", provider_id=None, model="mock-model", json_output=True, role="chat") -> EgressRequest:
     return EgressRequest(
         role=role, task="test.echo", request_key=key, system="You are a test.", json_output=json_output,
         provider_id=provider_id, model=model if provider_id else None,
@@ -116,18 +116,18 @@ async def test_disabled_provider_and_missing_role_are_refused(admin, mock_provid
     assert not p["usable"]
     with pytest.raises(gate.GateRefused):
         await gate.send(_req("k-off", provider_id=p["id"]), gate.GateContext())
-    await admin.put("/api/settings/roles", json={"handwriting": {"primary": {"provider_id": None, "model": None}}})
+    await admin.put("/api/settings/roles", json={"chat": {"primary": {"provider_id": None, "model": None}}})
     with pytest.raises(gate.GateRefused):
-        await gate.send(_req("k-norole", role="handwriting"), gate.GateContext())
+        await gate.send(_req("k-norole"), gate.GateContext())
     assert RECEIVED == []
 
 
 async def test_fallback_model_is_used_when_the_primary_fails(admin, mock_provider_url):
     p = await _provider(admin, mock_provider_url, name="Two models", models=("broken-model", "mock-model"))
-    r = await admin.put("/api/settings/roles", json={"classification": {
+    r = await admin.put("/api/settings/roles", json={"chat": {
         "primary": {"provider_id": p["id"], "model": "broken-model"}, "fallback": {"provider_id": p["id"], "model": "mock-model"}}})
     assert r.status_code == 200, r.text
-    res = await gate.send(_req("k-fb", role="classification"), gate.GateContext())
+    res = await gate.send(_req("k-fb"), gate.GateContext())
     assert res.model == "mock-model" and [x["body"]["model"] for x in RECEIVED] == ["broken-model", "mock-model"]
     async with SessionLocal() as s:
         rows = (await s.execute(AuditLog.__table__.select().where(AuditLog.request_key == "k-fb").order_by(AuditLog.id))).all()
@@ -147,29 +147,28 @@ async def test_fake_provider_through_the_gate(admin):
     assert fake["usable"] and fake["models"]
     assert (await admin.post(f"/api/providers/{fake['id']}/test")).json()["ok"]
     req = EgressRequest(
-        role="vision", task="read.pages", request_key="k-fake", system="s", json_output=False,
+        role="chat", task="provider.test", request_key="k-fake", system="s", json_output=False,
         provider_id=fake["id"], model="fake-large",
-        meta={"label": "a.pdf", "pages": [{"page": 1, "title": "Titolo", "text": "Testo [[IMG x1]]", "has_image": False}]},
-        messages=[Message(role="user", parts=[Part(type="text", text="Testo")])],
+        messages=[Message(role="user", parts=[Part(type="text", text="ping")])],
     )
     res = await gate.send(req, gate.GateContext(chat_session_id=424242))
-    assert "\\section{Titolo}" in res.text and "\\lectaimage[Figura]{x1}" in res.text and res.text.rstrip().endswith("%%END")
+    assert res.text == "pong"
 
 
 async def test_prompts_versioning(admin):
     prompts = (await admin.get("/api/prompts")).json()
-    p = next(x for x in prompts if x["key"] == "read.pages")
+    p = next(x for x in prompts if x["key"] == "lesson.system")
     assert p["is_default"]
-    r = await admin.put("/api/prompts/read.pages", json={"text": "custom prompt {nonce}", "note": "mine"})
+    r = await admin.put("/api/prompts/lesson.system", json={"text": "custom prompt {nonce}", "note": "mine"})
     assert r.json()["version"] == 1
-    await admin.put("/api/prompts/read.pages", json={"text": "custom prompt v2"})
-    p = next(x for x in (await admin.get("/api/prompts")).json() if x["key"] == "read.pages")
+    await admin.put("/api/prompts/lesson.system", json={"text": "custom prompt v2"})
+    p = next(x for x in (await admin.get("/api/prompts")).json() if x["key"] == "lesson.system")
     assert p["active_version"] == 2 and p["text"] == "custom prompt v2" and len(p["versions"]) == 2
-    await admin.post("/api/prompts/read.pages/versions/1/activate")
-    p = next(x for x in (await admin.get("/api/prompts")).json() if x["key"] == "read.pages")
+    await admin.post("/api/prompts/lesson.system/versions/1/activate")
+    p = next(x for x in (await admin.get("/api/prompts")).json() if x["key"] == "lesson.system")
     assert p["active_version"] == 1
-    await admin.post("/api/prompts/read.pages/reset")
-    p = next(x for x in (await admin.get("/api/prompts")).json() if x["key"] == "read.pages")
+    await admin.post("/api/prompts/lesson.system/reset")
+    p = next(x for x in (await admin.get("/api/prompts")).json() if x["key"] == "lesson.system")
     assert p["is_default"] and p["text"] == p["default_text"]
 
 

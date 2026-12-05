@@ -1,7 +1,7 @@
 """Workspace overview: per-course state (done / wip / working / error).
 
 Used by the admin Home and the sidebar tree. Everything is derived from existing
-rows (jobs, builds, source links); nothing is stored.
+rows (jobs, builds); nothing is stored.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Build, Chapter, Course, Job, Lesson, SourceLink
+from ..models import Build, Chapter, Course, Job, Lesson
 from . import jobs as jobs_svc
 
 # Internal/maintenance jobs that don't make a course's state.
@@ -31,10 +31,10 @@ def _ts(dt: datetime | None) -> float:
 
 
 async def course_states(db: AsyncSession) -> dict[int, dict[str, Any]]:
-    """State of every course: {status: ok|wip|working|error, reason, active_job, last_build, sources}."""
+    """State of every course: {status: ok|wip|working|error, reason, active_job, last_build}."""
     courses = (await db.execute(select(Course.id, Course.updated_at))).all()
     out: dict[int, dict[str, Any]] = {
-        cid: {"status": "ok", "reason": None, "active_job": None, "last_build": None, "sources": 0, "updated_at": upd}
+        cid: {"status": "ok", "reason": None, "active_job": None, "last_build": None, "updated_at": upd}
         for cid, upd in courses
     }
     if not out:
@@ -88,10 +88,6 @@ async def course_states(db: AsyncSession) -> dict[int, dict[str, Any]]:
                 st["active_job"] = {"id": j.id, "kind": j.kind, "title": j.title, "status": j.status, "progress": j.progress, "progress_text": j.progress_text}
         elif j.course_id not in last_finished and j.status in ("succeeded", "failed"):
             last_finished[j.course_id] = j  # type: ignore[index]
-
-    for cid, n in (await db.execute(select(SourceLink.course_id, func.count(func.distinct(SourceLink.source_file_id))).group_by(SourceLink.course_id))).all():
-        if cid in out:
-            out[cid]["sources"] = n
 
     # A course with a lecture not yet «Completata» is a work in progress.
     unfinished = set((await db.execute(select(Lesson.course_id).where(Lesson.status != "completed").distinct())).scalars())

@@ -358,7 +358,7 @@ export default function CourseWorkspace({ courseId, role, userId }: { courseId: 
   const showRail = compact ? drawer : railOpen;
   const showAi = canWrite && (phone ? mtab === "ai" : aiOpen);
   const showDocPane = !phone || mtab === "doc" || !canWrite;
-  // Lessons and sources stay with the course's owner: viewers read them, other editors don't (decision 117).
+  // Lessons stay with the course's owner: viewers read them, other editors don't (decision 117).
   const privateRead = canWrite || role === "viewer";
 
   const empty = !canWrite ? (
@@ -374,13 +374,13 @@ export default function CourseWorkspace({ courseId, role, userId }: { courseId: 
         <Icon name="book" />
       </span>
       <h2>Questa materia è ancora vuota</h2>
-      <p>Prendi appunti a lezione, sulle slide o su pagine bianche: Lecta li trasforma in un testo da studiare. Oppure lascia fare all’assistente a partire dalle fonti che hai già.</p>
+      <p>Prendi appunti a lezione, sulle slide o su pagine bianche. Il testo da studiare lo scrive l’assistente: chiedigli una prima bozza.</p>
       <div className="row" style={{ justifyContent: "center" }}>
         <NewLessonButton courseId={courseId} className="btn primary">
           <Icon name="notebook" />
           Nuova lezione
         </NewLessonButton>
-        <button type="button" className="btn" onClick={() => void ask("Parti dalle fonti caricate: crea i capitoli e scrivi una prima bozza del corso.", { mode: "edit", noScope: true })}>
+        <button type="button" className="btn" onClick={() => void ask("Crea i capitoli e scrivi una prima bozza del corso.", { mode: "edit", noScope: true })}>
           <Icon name="sparkles" />
           Scrivi una prima bozza
         </button>
@@ -415,7 +415,7 @@ export default function CourseWorkspace({ courseId, role, userId }: { courseId: 
               <Outline
                 courseId={courseId}
                 readOnly={!canWrite}
-                sources={privateRead}
+                lessons={privateRead}
                 chapters={chapters}
                 preview={preview}
                 activeChapterId={activeChapter}

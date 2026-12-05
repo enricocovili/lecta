@@ -18,7 +18,6 @@ export interface CourseState {
   active_job: { id: number; kind: string; title: string; status: string; progress: number; progress_text: string } | null;
   last_build: { id: number; status: string; at: string; errors: number; first_error: { file: string | null; line: number | null; message: string; chapter_id?: number; chapter_title?: string } | null } | null;
   failed_job?: { id: number; title: string; error: string | null };
-  sources: number;
   /** whether the user may change the course (its owner, an admin) */
   can_write?: boolean;
   /** the assistant is working on the course right now */
@@ -102,11 +101,6 @@ export function stageText(job: Parameters<typeof jobStage>[0]): string {
 }
 
 export { translateProgress };
-
-/** Icon for a source file kind (pdf, image, markdown, text, zip …). */
-export function kindIcon(kind: string): string {
-  return kind === "image" ? "image" : kind === "zip" || kind === "archive" ? "archive" : kind === "pdf" ? "file-text" : "file";
-}
 
 // ------------------------------------------------------------------ ⋯ menu
 

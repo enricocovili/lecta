@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-ROLES = ("vision", "handwriting", "writing", "classification", "chat")
+ROLES = ("chat",)
 
 
 class ToolSpec(BaseModel):

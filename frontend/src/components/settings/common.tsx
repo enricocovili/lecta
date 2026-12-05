@@ -112,26 +112,14 @@ export function SaveButton({ onClick, busy, label = "Salva", disabled }: { onCli
 
 // Italian names for the model roles and prompts (the backend's labels are the English fallback).
 export const ROLE_IT: Record<string, string> = {
-  vision: "Lettura delle pagine con la loro immagine (visione)",
-  handwriting: "Trascrizione della scrittura a mano (visione)",
-  writing: "Lettura del testo delle pagine e correzioni",
-  classification: "Collocazione in materia e capitolo",
   chat: "Assistente AI (chat con strumenti)",
 };
 
 export const ROLE_SHORT_IT: Record<string, string> = {
-  vision: "visione",
-  handwriting: "scrittura a mano",
-  writing: "testo",
-  classification: "collocazione",
   chat: "assistente",
 };
 
 export const PROMPT_IT: Record<string, string> = {
-  "read.pages": "Lettura delle pagine (testo, formule e immagini → LaTeX)",
-  "read.handwriting": "Trascrizione della scrittura a mano (foto → LaTeX)",
-  "notes.fix": "Correzione automatica degli errori di compilazione",
-  "classify.place": "Collocazione (quale materia e capitolo)",
   "agent.system": "Assistente AI (chat con strumenti)",
   "agent.review": "Assistente AI: revisione del documento",
 };

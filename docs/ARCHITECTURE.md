@@ -34,7 +34,7 @@ reasoning behind every change since.
 |--------------------|--------------|----------|
 | `lecta-frontend` | Node server: Astro SSR + React islands, streaming `/api` proxy (HTTP, SSE, WebSocket, large uploads) | internal, webnet |
 | `backend`          | FastAPI: auth, API, chat streaming | internal, egress |
-| `worker`           | Postgres-backed job queue (imports, placement, indexing, publishing) | internal, egress |
+| `worker`           | Postgres-backed job queue (indexing, publishing) | internal, egress |
 | `latex`            | TeX Live compile service over a unix socket | **none** |
 | `db`               | PostgreSQL 17 + pgvector | internal |
 
@@ -53,7 +53,7 @@ reasoning behind every change since.
   level and fails on a route it doesn't list.
 * **Ownership**: every course has an owner (`security/access.py`). Editors read their own courses and the published
   ones and change only their own; viewers read every course; admins read and change everything. A course the user
-  can't read is 404, one they can't change 403. Lessons, labs and import material are private to the owner (and admins,
+  can't read is 404, one they can't change 403. Lessons and labs are private to the owner (and admins,
   viewers) even when the course is published; a job belongs to whoever started it and to its course's owner;
   a conversation with the assistant to its author (admins see all), and asking it needs the right to change the course. Search,
   the home page and the assistant's retrieval only look in the courses the user may read. `tests/test_ownership.py` calls every route under a course as another
@@ -61,7 +61,7 @@ reasoning behind every change since.
   UI shows others' courses as «di <owner>» and, when `can_write` is false, the course page and its text read-only (no
   assistant, writing in place, structure, settings, compile or new lessons); publishing controls are only for admins.
   Lessons (`/api/lessons`, `/api/lessons/{id}`) carry `can_write` too: a viewer opens them read-only, like a share
-  link's read mode (no tools, notes, pages, assistant, «Integra appunti», nor any unsafe request), and share links are
+  link's read mode (no tools, notes, pages, assistant, nor any unsafe request), and share links are
   offered only to admins.
   Labs (`/api/lessons/{id}/lab` and its address by number) carry `can_write` as well: a viewer reads the files, their
   comments and the notes, with no upload, rename, delete, editing, comments, assistant or lab to create, and sends
@@ -103,5 +103,5 @@ and logs, and can be cancelled or retried. Steps are memoised, so a retry resume
 
 No local LLM/vision/OCR models; CPU-bound work in the worker is capped at 2 concurrent tasks and the worker runs niced;
 the compile service runs editor compiles before background ones and niced background builds, with at most 2 compiles
-at once; PDF extraction works on the text layer and drawing commands (a 55-slide deck takes ~2 s) and renders only the
-pages that go to a vision model; the embedding model is small, optional and capped at 2 ONNX threads.
+at once; a lesson's pages are rendered only when the assistant looks at them; the embedding model is small, optional
+and capped at 2 ONNX threads.

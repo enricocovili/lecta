@@ -242,3 +242,12 @@ async def wait_job(client: Client, job_id: int, timeout: float = 120, until=("su
 @pytest.fixture
 def fixtures_dir() -> Path:
     return Path(__file__).parent / "fixtures"
+
+
+async def setup_fake(admin) -> int:
+    """The fake provider, assigned to the assistants: its id."""
+    r = await admin.post("/api/providers", json={"name": "Fake", "type": "fake"})
+    pid = r.json()["id"]
+    r = await admin.put("/api/settings/roles", json={"chat": {"primary": {"provider_id": pid, "model": "fake-large"}}})
+    assert r.status_code == 200, r.text
+    return pid

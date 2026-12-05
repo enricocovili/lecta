@@ -9,6 +9,7 @@ be undone in one click.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -20,11 +21,29 @@ from ..egress import gate
 from ..egress.schemas import Message, Part
 from ..models import Chapter, ChatMessage, ChatSession, Course, ProjectFile
 from ..services import blobs, draft, latex, projects, prompts
+from ..services import compile as compile_svc
 from ..services import settings as settings_svc
 from . import agent_tools as tools
-from . import apply as prop
 from . import turns
 from .turns import Bench, Turn
+
+
+log = logging.getLogger("lecta.agent")
+
+
+def recompile_later(course_id: int, file: str | None) -> None:
+    """Recompile the draft in the background after a change."""
+
+    async def run() -> None:
+        try:
+            async with SessionLocal() as db:
+                course = await db.get(Course, course_id)
+                if course:
+                    await compile_svc.run_build(db, course, file=file, priority="background")
+        except Exception:
+            log.exception("background recompile failed")
+
+    asyncio.get_running_loop().create_task(run())
 
 
 def running_turn(course_id: int) -> Turn | None:
@@ -183,7 +202,7 @@ async def undo_turn(db: AsyncSession, msg: ChatMessage) -> dict[str, Any]:
     course.updated_at = datetime.now(UTC)
     msg.change = {**change, "status": "undone", "undone_at": datetime.now(UTC).isoformat()}
     await db.commit()
-    prop.recompile_later(course.id, None)
+    recompile_later(course.id, None)
     return {"ok": True, "restored": restored, "skipped": []}
 
 
@@ -218,7 +237,7 @@ async def _system(db: AsyncSession, ctx: tools.ToolContext, course: Course, mode
     return "\n\n".join(parts)
 
 
-def _user_parts(ctx: tools.ToolContext, content: str, scope: dict[str, Any], chapter: Chapter | None, attachments: list[Part]) -> list[Part]:
+def _user_parts(ctx: tools.ToolContext, content: str, scope: dict[str, Any], chapter: Chapter | None) -> list[Part]:
     parts: list[Part] = []
     note = _scope_note(scope, chapter)
     sel = scope.get("selection") or {}
@@ -228,26 +247,8 @@ def _user_parts(ctx: tools.ToolContext, content: str, scope: dict[str, Any], cha
         where = f"lines {sel.get('from_line')}–{sel.get('to_line') or sel.get('from_line')} of {chapter.path}" if chapter and sel.get("from_line") else "the open chapter"
         parts.append(Part(type="text", text=f"The user selected this text in the draft ({where}; maths shown as $tex$). "
                                             "Locate it in the source with grep/read_file before editing it:\n" + tools.fence(ctx, str(sel["text"])[:20000], "selected text")))
-    parts += attachments
     parts.append(Part(type="text", text=content))
     return parts
-
-
-async def _attachments(db: AsyncSession, ctx: tools.ToolContext, scope: dict[str, Any]) -> list[Part]:
-    out: list[Part] = []
-    for att in (scope.get("attachments") or [])[:10]:
-        try:
-            sid = int(att["source_file_id"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        args: dict[str, Any] = {"source_file_id": sid}
-        if att.get("page"):
-            args["page"] = int(att["page"])
-        res = await tools.run_tool(ctx, "view_source_page" if att.get("page") else "read_source", args)
-        out.append(Part(type="text", text=f"Attachment: {res.text}"))
-        for im in res.images:
-            out.append(Part(type="image", blob=im["blob"], mime=im["mime"], width=im["width"], height=im["height"], label=im["label"]))
-    return out
 
 
 # --------------------------------------------------------------------------- the loop
@@ -281,8 +282,7 @@ async def _prepare(turn: Turn, user_msg_id: int) -> Bench:
         first_chapter = (await projects.chapters_of(db, course.id))[:1]
         meta = {"agent": True, "mode": mode, "user_message": user_msg.content, "selection": scope.get("selection"),
                 "chapter_path": chapter.path if chapter else None, "first_chapter_path": first_chapter[0].path if first_chapter else None}
-        attachments = await _attachments(db, ctx, scope)
-        messages.append(Message(role="user", parts=_user_parts(ctx, user_msg.content, scope, chapter, attachments)))
+        messages.append(Message(role="user", parts=_user_parts(ctx, user_msg.content, scope, chapter)))
         course_id, session_id = course.id, session.id
 
     async def before_write(db: AsyncSession, course: Course) -> None:
@@ -302,7 +302,7 @@ async def _prepare(turn: Turn, user_msg_id: int) -> Bench:
     async def on_changed() -> None:
         if state["pre"] is not None and state.get("cur") is not None:
             focus = next((f["path"] for f in summarize(state["pre"], state["cur"])["files"] if f["path"].startswith("chapters/")), None)
-            prop.recompile_later(course_id, focus)
+            recompile_later(course_id, focus)
 
     async def check() -> str | None:
         return await margin_check(course_id, state["pre"], state.get("cur"))

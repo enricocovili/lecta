@@ -153,6 +153,10 @@ deleted with the last step).
 * **«Continua»** (DECISIONS 136): each subject's card, and its row in the list view, links to the lesson last written in.
 * **No readers' notes** (DECISIONS 142): comments and suggestions on the blocks of a published course are gone, with
   `api/notes.py` and the `draft_notes` table (migration 0035).
+* **No «Integra appunti»** (DECISIONS 143): a lesson's notes and slides are no longer written into the study text. The
+  import pipeline (extraction, reading, writing, placement, `api/uploads.py`), the source files and their viewer, the
+  vision/handwriting/writing/classification roles and their prompts are gone; the uploads, sources and manifests are
+  dropped by migration 0036.
 
 ## Definition of done: how each point is verified
 
@@ -161,10 +165,9 @@ deleted with the last step).
 | `docker compose up -d` (with `webnet` existing) starts everything | done on this server; all 5 services healthy |
 | `lecta-frontend` reachable on `webnet` | `scripts/smoke.sh` (curl from a container on `webnet`) |
 | no published ports, nothing else on `webnet` | `scripts/smoke.sh` (`docker inspect` of every container; the compile container has `network_mode: none`) |
-| everything configured from the browser after the wizard | Settings covers account/2FA, providers, models, prompts, privacy, LaTeX, embeddings, categorisation, uploads, publishing, backup; `e2e/tests/02-providers.spec.ts` configures a provider and every role from the UI |
+| everything configured from the browser after the wizard | Settings covers account/2FA, providers, models, prompts, privacy, LaTeX, embeddings, uploads, publishing, backup; `e2e/tests/02-providers.spec.ts` configures a provider and every role from the UI |
 | anonymous users reach only published listings/PDFs | `tests/test_boundary.py`: every route × every method (with and without bodies, forged cookies) → 404; public endpoints only expose published snapshots; admin pages 404 in the browser (`e2e 01`) |
-| a lesson → whole pipeline → compiling chapter | `tests/test_ingest_e2e.py::test_a_lesson_into_a_new_course_writes_a_compiling_chapter` (slides, notes with math and code, an annotated slide, a page written by hand: parallel reading, compile check, written directly, sources linked, full build ok), and the same flow in the browser (`e2e 03`) |
-| categorisation with embeddings on and off | `tests/test_categorization.py::test_placement_in_both_modes[embeddings-on / embeddings-off]`, plus the cross-lingual, incremental re-embedding and slow-model fallback tests |
+| retrieval with embeddings on and off | `tests/test_categorization.py::test_retrieval_in_both_modes[embeddings-on / embeddings-off]`, plus the cross-lingual, incremental re-embedding and slow-model fallback tests |
 | docs: running, service name + port, backup/restore, adding a provider, architecture | `docs/DEPLOY.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md` |
 
 Test totals at the final commit: **83 backend tests** (`scripts/test.sh`),
@@ -179,10 +182,9 @@ Open work, ideas and bugs are tracked on the [Features board](https://github.com
 "Planning" in `docs/DEVELOPMENT.md`. Known gaps in what was built:
 
 * **Real AI providers and models**: the Anthropic, OpenAI and Gemini adapters were never called against the real
-  services; quality, cost and latency of the import, of the assistant and of lessons with strokes as pictures are
+  services; quality, cost and latency of the assistant and of lessons with strokes as pictures are
   unmeasured. The fake provider only checks the mechanics.
 * Drawing was tested with mouse and synthetic pen/touch events, not on a real tablet and stylus.
-* Splitting one group across several chapters has no end-to-end test: the fake classifier always returns one placement.
 * Language detection is a heuristic.
 * Idle memory is about 1 GB, ~720 MB of it the worker with the embedding model resident; setting the embedding model
   to *off* in Settings saves it (retrieval then runs lexical-only).

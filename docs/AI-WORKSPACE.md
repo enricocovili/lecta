@@ -49,17 +49,21 @@ All endpoints below are admin-only (`/api`, cookie + CSRF like the rest) unless 
 
 ## The assistant (chat sessions with tools)
 
-The assistant is an agent: it lists/reads/searches every file and source of the course, and writes, creates,
+The assistant is an agent: it lists/reads/searches every file of the course, and writes, creates,
 renames and deletes files and chapters, edits `main.tex` and the preamble, and checks the build. Its changes are
 **applied immediately**; every turn can be **undone** with one click. There is no approval step.
 
-Pictures the import left out are taken from the sources on request. `view_source_page` on a PDF page also lists the
-pictures on it (`pdfextract.page_regions`: embedded images and clusters of vector drawings, without the import's
-decoration filters, numbered in reading order with their bbox in fractions of the page). `extract_source_image`
-(`source_file_id`, `page`, then `region` from that list, or `bbox` `[x0, y0, x1, y1]`, or neither for the whole page;
-optional `name`) saves it as `images/NAME.png|jpg` (the embedded image itself when it is safe, else a 200 DPI render;
-a photo is cropped), returns the saved picture so the model can check the crop, and is undone with the turn like any
-other write. It is a write tool: not available in `explain` and `review`.
+`find_related` finds the chapters that talk about a text with **hybrid retrieval** over chapter content:
+
+* lexical: PostgreSQL full-text search with each course's text-search configuration (italian / english / … / simple);
+* semantic: local embeddings with `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (quantised ONNX via
+  fastembed, CPU only, 384-d vectors in pgvector). Chapters are split into ~100-token windows (LaTeX stripped, each
+  prefixed with its chapter/section heading), and only chunks whose content hash changed are re-embedded. Indexing runs
+  in the worker at low priority with ONNX threads capped (default 2). The model is downloaded when the image is built
+  and stays resident in the worker.
+
+On first boot the worker runs a short **benchmark** (shown in Settings → Embeddings). If embeddings are off,
+unavailable or slower than the configured threshold, retrieval **falls back to lexical-only** automatically.
 
 Sessions (unchanged paths):
 * `GET  /api/chat/sessions?course_id=` → list.
@@ -82,7 +86,6 @@ Send a message (starts a turn in the background, returns at once):
 * `scope.mode`: `"ask"` (default; the assistant decides whether to edit), `"edit"` (do the change),
   `"explain"` (answer only, no edits), `"review"` (document feedback, no edits).
 * `scope.selection` and `scope.chapter_id` are optional; without them the assistant sees the whole course outline.
-* `scope.attachments`: `[{source_file_id, page?}]` optional.
 * → `{"message": Message (user), "reply": Message (assistant, status "streaming")}`; 409 `{detail}` when no model is set
   for the “chat” role (Settings → Models), or when another turn is running for the course.
 

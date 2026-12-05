@@ -1,5 +1,5 @@
 // Italian wording for jobs: kind names, the backend's (English) progress texts and
-// the "Lettura · 2 di 3" stage labels of the activity lists.
+// the "Compilazione PDF · 2 di 3" stage labels of the activity lists.
 // Dependency-free on purpose: imported by the Home, the jobs list and the job page.
 
 export interface JobLike {
@@ -10,7 +10,7 @@ export interface JobLike {
 }
 
 export interface JobStage {
-  /** Short Italian name of the current stage ("Lettura pagine"). */
+  /** Short Italian name of the current stage ("Compilazione PDF"). */
   label: string;
   /** 1-based visible step (≤ steps). */
   step: number;
@@ -18,7 +18,6 @@ export interface JobStage {
 }
 
 const KIND_LABEL: Record<string, string> = {
-  ingest: "Importazione",
   publish: "Pubblicazione",
   "index.rebuild": "Indicizzazione",
   "embeddings.benchmark": "Benchmark embeddings",
@@ -33,13 +32,6 @@ type Rule = [RegExp, (m: RegExpMatchArray) => string];
 
 // Every text passed to ctx.progress(...) in backend/app (pipeline/*, worker/*).
 const RULES: Rule[] = [
-  [/^extracting$/i, () => "Estrazione"],
-  [/^extracting (.+)$/i, (m) => `Estrazione di ${m[1]}`],
-  [/^reading \((\d+)\/(\d+)\)$/i, (m) => `Lettura (${m[1]}/${m[2]})`],
-  [/^composing \((\d+)\/(\d+)\)$/i, (m) => `Stesura del testo (${m[1]}/${m[2]})`],
-  [/^placing (“.*”?)$/i, (m) => `Collocazione di ${m[1]}`],
-  [/^checking (“.*”?)$/i, (m) => `Verifica di compilazione di ${m[1]}`],
-  [/^writing (“.*”?)$/i, (m) => `Inserimento di ${m[1]}`],
   [/^clean build \(review markers stripped\)$/i, () => "Compilazione pulita (segni di revisione rimossi)"],
   [/^splitting chapters$/i, () => "Divisione dei capitoli"],
   [/^(\d+) chunks embedded, (\d+) chapters left$/i, (m) => `${m[1]} frammenti indicizzati, ${m[2]} capitoli rimanenti`],
@@ -57,16 +49,6 @@ export function translateProgress(text: string): string {
   return t;
 }
 
-/** Stage name + visible step for the import pipeline (4 visible steps). */
-function ingestStage(text: string): [string, number] {
-  const t = text.toLowerCase();
-  if (t.startsWith("extracting")) return ["Estrazione", 1];
-  if (t.startsWith("reading")) return ["Lettura", 2];
-  if (t.startsWith("composing")) return ["Stesura", 3];
-  if (t.startsWith("placing") || t.startsWith("checking") || t.startsWith("writing")) return ["Inserimento", 4];
-  return ["", 0];
-}
-
 function publishStage(text: string): [string, number] {
   const t = text.toLowerCase();
   if (t.startsWith("clean build")) return ["Compilazione PDF", 2];
@@ -76,13 +58,12 @@ function publishStage(text: string): [string, number] {
 
 /**
  * The stage a job is in, as shown above its progress bar:
- * "In coda · 1 di 3", "Lettura · 2 di 3", "Compilazione PDF · 3 di 3", "Completato".
+ * "In coda · 1 di 3", "Compilazione PDF · 2 di 3", "Completato".
  */
 export function jobStage(job: JobLike): JobStage {
   const text = job.progress_text ?? "";
-  const multi = job.kind === "ingest" || job.kind === "publish";
-  const steps = job.kind === "ingest" ? 4 : multi ? 3 : 1;
-  let [label, step] = job.kind === "publish" ? publishStage(text) : multi ? ingestStage(text) : ["", 0];
+  const steps = job.kind === "publish" ? 3 : 1;
+  let [label, step] = job.kind === "publish" ? publishStage(text) : ["", 0];
   if (!step) {
     // Unknown text: estimate the step from the progress fraction.
     step = Math.min(steps, Math.max(1, Math.ceil((job.progress || 0) * steps)));
@@ -104,17 +85,14 @@ export function jobStage(job: JobLike): JobStage {
 
 /** Names of the visible steps of a job kind (what `jobStage().step` counts), e.g. for a stepper. */
 export function jobSteps(kind: string): string[] {
-  if (kind === "ingest") return ["Estrazione", "Lettura", "Stesura", "Inserimento"];
   if (kind === "publish") return ["Preparazione", "Compilazione PDF", "Divisione capitoli"];
   return [jobKindLabel(kind)];
 }
 
-/** Italian version of the English job titles the backend generates ("Publish “X”", "Upload: a.pdf"). */
+/** Italian version of the English job titles the backend generates ("Publish “X”"). */
 export function translateJobTitle(title: string): string {
   const rules: Rule[] = [
     [/^Publish (“.*”)$/, (m) => `Pubblicazione di ${m[1]}`],
-    [/^Upload: (.*)$/, (m) => `Caricamento: ${m[1]}`],
-    [/^Place (“.*”) in (.*)$/, (m) => `Collocazione di ${m[1]} in ${m[2]}`],
     [/^Embedding benchmark$/, () => "Benchmark embeddings"],
     [/^Rebuild the retrieval index$/, () => "Ricostruzione dell'indice di ricerca"],
   ];

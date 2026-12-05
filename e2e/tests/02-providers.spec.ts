@@ -19,7 +19,7 @@ test("configure the fake provider and assign it to every role", async ({ page })
   await expect(page.getByText("Assegnazioni salvate")).toBeVisible();
 
   await page.getByRole("tab", { name: "Prompt" }).click();
-  await expect(page.getByText("Lettura delle pagine (testo, formule e immagini → LaTeX)")).toBeVisible();
+  await expect(page.getByText("Assistente AI della lezione")).toBeVisible();
   await page.getByRole("tab", { name: "AI e costi" }).click();
   await expect(page.getByText(/vengono inviati ai provider AI che configuri/)).toBeVisible();
   await expect(page.getByText("Costi e chiamate")).toBeVisible();

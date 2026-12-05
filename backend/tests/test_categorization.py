@@ -1,4 +1,4 @@
-"""Hybrid retrieval + placement, with embeddings on and with embeddings off (lexical fallback)."""
+"""Hybrid retrieval, with embeddings on and with embeddings off (lexical fallback)."""
 
 from __future__ import annotations
 
@@ -6,13 +6,10 @@ import pytest
 from sqlalchemy import select, text
 
 from app.db import SessionLocal
-from app.models import IndexChunk, Job
-from app.pipeline import indexer, placement
+from app.models import IndexChunk
+from app.pipeline import indexer
 from app.services import retrieval, semantic
 from app.services import settings as settings_svc
-from app.worker.context import JobContext, JobFailed
-
-from .test_ingest_e2e import setup_fake
 
 LTI = r"""\chapter{Sistemi LTI}
 \section{Risposta all'impulso}
@@ -32,13 +29,11 @@ L'entropia di un sistema isolato non diminuisce mai. Il calore scambiato diviso 
 definisce la variazione di entropia in una trasformazione reversibile. Il ciclo di Carnot ha il rendimento massimo.
 """
 Q_CONV = "Convoluzione e risposta all'impulso: calcolo dell'uscita di un sistema LTI causale e stabile tramite l'integrale di convoluzione."
-Q_ENTROPY = "Secondo principio: l'entropia aumenta nei processi irreversibili; calore, temperatura e rendimento delle macchine termiche."
-Q_ART = "Il Rinascimento fiorentino: Brunelleschi, la cupola del Duomo, la prospettiva lineare e la pittura di Masaccio."
 Q_EN = "Impulse response and convolution: the output of a linear time-invariant system is the input convolved with h."
 
 
 async def _library(admin):
-    """A fresh library (placement looks at every course, so start from none)."""
+    """A fresh library (start from no course)."""
     async with SessionLocal() as db:
         await db.execute(text("DELETE FROM courses"))
         await db.commit()
@@ -52,23 +47,10 @@ async def _library(admin):
     return ids
 
 
-async def _ctx() -> JobContext:
-    async with SessionLocal() as db:
-        j = Job(kind="test.place", title="placement test", status="running")
-        db.add(j)
-        await db.commit()
-        await db.refresh(j)
-    return JobContext(j)
-
-
 async def _all_courses(db) -> list[int]:  # noqa: ANN001
     from app.models import Course
 
     return list((await db.execute(select(Course.id))).scalars())
-
-
-def _bundle(title: str, body: str, key: str) -> dict:
-    return {"title": title, "body": body, "outline": [], "group_key": key, "sources": ["source:1"], "keys": []}
 
 
 @pytest.fixture
@@ -86,8 +68,7 @@ async def embeddings_mode(request):
 
 
 @pytest.mark.parametrize("embeddings_mode", [True, False], ids=["embeddings-on", "embeddings-off"], indirect=True)
-async def test_placement_in_both_modes(admin, embeddings_mode):
-    await setup_fake(admin)
+async def test_retrieval_in_both_modes(admin, embeddings_mode):
     ids = await _library(admin)
     async with SessionLocal() as db:
         await db.execute(text("DELETE FROM index_state"))
@@ -102,21 +83,9 @@ async def test_placement_in_both_modes(admin, embeddings_mode):
         assert mode == ("hybrid" if embeddings_mode else "lexical")
         assert cands[0]["chapter_id"] == ids["Sistemi LTI"], cands[:3]
 
-    # The material always comes with its course (a lesson's): placement picks a chapter of it, or a new one.
-    ctx = await _ctx()
-    out = await placement.decide(ctx, _bundle("Convoluzione", Q_CONV, "conv"), target_course_id=ids["Teoria dei Segnali"], target_chapter_id=None)
-    assert out["type"] == "merge" and out["chapter_id"] == ids["Sistemi LTI"], out
-    out = await placement.decide(ctx, _bundle("Entropia", Q_ENTROPY, "entr"), target_course_id=ids["Fisica Tecnica"], target_chapter_id=None)
-    assert out["type"] == "merge" and out["chapter_id"] == ids["Termodinamica"], out
-    out = await placement.decide(ctx, _bundle("Rinascimento", Q_ART, "art"), target_course_id=ids["Fisica Tecnica"], target_chapter_id=None)
-    assert out["type"] == "new_chapter" and out["course_id"] == ids["Fisica Tecnica"], out
-    with pytest.raises(JobFailed):
-        await placement.decide(ctx, _bundle("Senza materia", Q_ART, "none"), target_course_id=None, target_chapter_id=None)
-
 
 @pytest.mark.parametrize("embeddings_mode", [True], ids=["embeddings-on"], indirect=True)
 async def test_semantic_retrieval_is_cross_lingual_and_incremental(admin, embeddings_mode):
-    await setup_fake(admin)
     ids = await _library(admin)
     await indexer.index_pending(limit=100)
     async with SessionLocal() as db:

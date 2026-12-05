@@ -11,7 +11,7 @@ import type { Mode } from "./types";
 
 const DOC_INTRO = {
   title: "Lavora sul documento",
-  text: "L’assistente conosce tutto il corso: capitoli, appunti e fonti. Seleziona un pezzo di testo nella bozza per chiedere una spiegazione o una modifica, oppure scrivi qui sotto. Le modifiche sono immediate e puoi annullarle con un clic.",
+  text: "L’assistente conosce tutto il corso: i suoi capitoli. Seleziona un pezzo di testo nella bozza per chiedere una spiegazione o una modifica, oppure scrivi qui sotto. Le modifiche sono immediate e puoi annullarle con un clic.",
 };
 
 export default function AiPanel({

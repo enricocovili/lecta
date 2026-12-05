@@ -23,7 +23,6 @@ interface LessonRow {
   has_pdf: boolean;
   pdf_pages: number;
   page_count: number;
-  generated_at: string | null;
   updated_at: string;
   lab: { files: number; comments: number } | null;
 }
@@ -202,7 +201,7 @@ export default function CourseOverview({ courseId, role, userId }: { courseId: n
                         </a>
                         <div className="pg-row-sub">
                           {l.has_pdf ? `${l.pdf_pages} slide` : `${l.page_count} pagine`}
-                          {l.generated_at ? ` · nel testo dal ${fmtDate(l.generated_at)}` : ` · modificata il ${fmtDate(l.updated_at)}`}
+                          {` · modificata il ${fmtDate(l.updated_at)}`}
                         </div>
                       </div>
                       <LessonStatusPill

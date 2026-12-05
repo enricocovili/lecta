@@ -53,7 +53,7 @@ def test_useless_replies_are_told_apart():
 
 async def test_problems_are_grouped_and_logs_filtered(admin):
     async with SessionLocal() as db:
-        job = Job(kind="ingest", title="diag", status="failed", error="vision.page failed", progress_text="reading pages")
+        job = Job(kind="demo.sleep", title="diag", status="failed", error="vision.page failed", progress_text="reading pages")
         db.add(job)
         await db.flush()
         for page in (1, 2, 3):

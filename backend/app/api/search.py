@@ -15,19 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import config
 from ..db import get_db
-from ..models import Chapter, Course, ProjectFile, Publication, SourceFile, Upload
+from ..models import Chapter, Course, ProjectFile, Publication
 from ..security.access import Access, access, readable
 from ..services import blobs, compile as compile_svc, projects, templates
 from ..services.texttools import keywords_simple
 
 router = APIRouter(dependencies=[Depends(access)])
-
-
-def _own_sources(acc: Access):  # noqa: ANN202
-    """Source files of the courses whose private content the user reads (sources are never published)."""
-    return select(SourceFile).join(Upload, Upload.id == SourceFile.upload_id).join(Course, Course.id == Upload.target_course_id).where(
-        readable(acc.user, private=True)
-    )
 
 
 def _first_line(src: str, terms: list[str]) -> int | None:
@@ -102,11 +95,9 @@ async def search(q: str = Query(min_length=1, max_length=200), acc: Access = Dep
         for ch in chapters.values()
         if q.lower() in ch.title.lower()
     ]
-    sources = (await db.execute(_own_sources(acc).where(SourceFile.name.ilike(f"%{q}%")).limit(20))).scalars().all()
     return {
         "files": out[:100],
         "titles": title_hits[:50],
-        "sources": [{"id": s.id, "name": s.name, "kind": s.kind} for s in sources],
     }
 
 
@@ -152,9 +143,8 @@ def _zip_stream(entries: list[tuple[str, str | bytes | None, str | None]]) -> It
 
 
 @router.get("/export")
-async def export_all(include_sources: bool = False, acc: Access = Depends(access), db: AsyncSession = Depends(get_db)) -> StreamingResponse:
-    """Zip of every readable course's LaTeX sources, its latest draft PDF and published PDFs
-    (optionally the uploaded originals of the user's own courses too)."""
+async def export_all(acc: Access = Depends(access), db: AsyncSession = Depends(get_db)) -> StreamingResponse:
+    """Zip of every readable course's LaTeX sources, its latest draft PDF and published PDFs."""
     entries: list[tuple[str, str | bytes | None, str | None]] = []
     courses = (await db.execute(select(Course).where(readable(acc.user)).order_by(Course.slug))).scalars().all()
     readme = ["Lecta export " + datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"), ""]
@@ -171,10 +161,6 @@ async def export_all(include_sources: bool = False, acc: Access = Depends(access
             if pub:
                 entries.append((base + "published.pdf", None, pub.pdf_blob))
         readme.append(f"{c.slug}: {c.name} ({c.academic_year or ''}, {c.language})")
-    if include_sources:
-        for sf in (await db.execute(_own_sources(acc).where(SourceFile.blob.is_not(None)))).scalars():
-            safe = re.sub(r"[^\w.\- ]", "_", sf.name)[:120]
-            entries.append((f"_sources/{sf.upload_id}/{sf.id}-{safe}", None, sf.blob))
     entries.insert(0, ("README.txt", "\n".join(readme) + "\n", None))
     name = f"lecta-export-{datetime.now(UTC).strftime('%Y%m%d-%H%M')}.zip"
     return StreamingResponse(

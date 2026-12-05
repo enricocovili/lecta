@@ -8,7 +8,7 @@ from app.pipeline import lesson_agent
 from app.services import lessons as ls
 
 from .test_agent import _events
-from .test_ingest_e2e import setup_fake
+from .conftest import setup_fake
 from .test_lessons import new_lesson, slides_pdf, stroke
 
 

@@ -126,7 +126,6 @@ class ScopeIn(BaseModel):
     # the area of that page asked about: x0, y0, x1, y1 in page widths (as the ink), from the top-left corner
     region: list[float] | None = Field(None, min_length=4, max_length=4)
     selection: SelectionIn | None = None
-    attachments: list[dict[str, Any]] = Field(default_factory=list, max_length=20)  # [{source_file_id, page}]
     mode: Literal["ask", "edit", "explain", "review"] = "ask"
 
 
@@ -164,7 +163,6 @@ async def post_message(sid: int, body: MessageIn, db: AsyncSession = Depends(get
         if scope.get("mode") == "review":
             raise HTTPException(status_code=422, detail="La revisione è solo per il testo della materia")
         scope.pop("chapter_id", None)
-        scope.pop("attachments", None)
         if scope.get("file_id"):
             f = await db.get(LabFile, int(scope["file_id"]))
             if f is None or f.lab_id != s.lab_id:

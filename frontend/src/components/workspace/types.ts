@@ -106,7 +106,6 @@ export interface Scope {
   region?: number[];
   selection?: SelectionScope;
   mode?: Mode;
-  attachments?: { source_file_id: number; page?: number }[];
 }
 
 export interface Message {

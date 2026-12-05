@@ -12,11 +12,6 @@ interface Emb {
   [k: string]: unknown;
 }
 
-interface Cat {
-  top_k: number;
-  [k: string]: unknown;
-}
-
 interface Uploads {
   max_file_mb: number;
   [k: string]: unknown;
@@ -51,7 +46,6 @@ function reasonIt(r: string): string {
 
 export function EmbeddingsSettings() {
   const s = useSection<Emb>("embeddings");
-  const c = useSection<Cat>("categorization");
   const [st, setSt] = useState<IndexStatus | null>(null);
   const load = () => get<IndexStatus>("/api/index/status").then(setSt).catch(() => undefined);
   useEffect(() => {
@@ -168,13 +162,6 @@ export function EmbeddingsSettings() {
           )}
         </div>
       </SetCard>
-      {c.value && (
-        <SetCard title="Scelta del capitolo" actions={<SaveButton onClick={() => c.save()} busy={c.saving} />}>
-          <div className="form-grid">
-            <NumberField label="Capitoli candidati (top-k)" value={c.value.top_k} min={1} max={50} onChange={(v) => c.set("top_k", v)} />
-          </div>
-        </SetCard>
-      )}
     </div>
   );
 }

@@ -11,15 +11,15 @@ from __future__ import annotations
 import uuid
 
 from app.db import SessionLocal
-from app.models import ChatMessage, IngestFigure, IngestItem, Job, SourceFile, Upload
+from app.models import ChatMessage, Job
 from app.security import access
 
 from .test_access import _calls, _private, _table
 from .test_boundary import PARAM_RE
 
-# Path parameters that lead to a course (filled with the material's ids; any other parameter is 1). `sid` is a
-# source file, or under /api/chat/ a conversation.
-COURSE_PARAMS = {"course_id", "chapter_id", "lesson_id", "number", "sid", "item_id", "fig_id", "job_id", "rid"}
+# Path parameters that lead to a course (filled with the material's ids; any other parameter is 1). `sid` is, under
+# /api/chat/, a conversation.
+COURSE_PARAMS = {"course_id", "chapter_id", "lesson_id", "number", "sid", "job_id", "rid"}
 
 
 async def _course(client, published: bool = False, admin=None) -> dict:  # noqa: ANN001
@@ -32,29 +32,17 @@ async def _course(client, published: bool = False, admin=None) -> dict:  # noqa:
 
 
 async def _material(client, published: bool = False, admin=None) -> dict:  # noqa: ANN001
-    """A course with a lesson, its lab and an import's sources, items and figures: the ids of each path parameter."""
+    """A course with a lesson, its lab, a job and a conversation: the ids of each path parameter."""
     course = await _course(client, published, admin)
     r = await client.post("/api/lessons", json={"course_id": course["id"], "title": "Lezione"})
     assert r.status_code == 201, r.text
     lesson = r.json()
     assert (await client.post(f"/api/lessons/{lesson['id']}/lab")).status_code == 201
     async with SessionLocal() as db:
-        job = Job(kind="ingest", title="Lezione", status="succeeded", course_id=course["id"])
+        job = Job(kind="demo.sleep", title="Lezione", status="succeeded", course_id=course["id"])
         db.add(job)
-        await db.flush()
-        up = Upload(status="done", target_course_id=course["id"], job_id=job.id, via="lesson")
-        db.add(up)
-        await db.flush()
-        sf = SourceFile(upload_id=up.id, name="slide.pdf", kind="pdf")
-        db.add(sf)
-        await db.flush()
-        item = IngestItem(job_id=job.id, upload_id=up.id, source_file_id=sf.id, key="i1", position=1, kind="slide")
-        db.add(item)
-        await db.flush()
-        fig = IngestFigure(job_id=job.id, item_id=item.id, key="f1", origin="image", source_ref="slide.pdf#1")
-        db.add(fig)
         await db.commit()
-        ids = {"sid": sf.id, "item_id": item.id, "fig_id": fig.id, "job_id": job.id}
+        ids = {"job_id": job.id}
     r = await client.post("/api/chat/sessions", json={"course_id": course["id"]})
     assert r.status_code == 201, r.text
     chat = r.json()
@@ -75,7 +63,7 @@ def _course_routes(app):  # noqa: ANN001
 
 
 def _is_private(route) -> bool:  # noqa: ANN001
-    """Lessons, labs, import material, jobs and conversations: never opened by publishing."""
+    """Lessons, labs, jobs and conversations: never opened by publishing."""
     calls = set(_calls(route.dependant))
     return bool({access.private_access, access.job_access} & calls) or (
         access.chat_access in calls and ("{sid}" in route.path or "{rid}" in route.path))
@@ -165,8 +153,6 @@ async def test_lessons_and_labs_are_their_course_owners(editor, other_editor, vi
         r = await client.get(f"/api/lessons/{lesson}/lab")
         assert r.status_code == 200 and r.json()["can_write"] is writes
         assert (await client.get(f"/api/courses/{course_id}/lessons/{ids['number']}/lab")).json()["can_write"] is writes
-        assert (await client.get(f"/api/sources/{ids['sid']}")).status_code == 200
-        assert (await client.get(f"/api/jobs/{ids['job_id']}/ingest")).status_code == 200
         assert [l["can_write"] for l in (await client.get("/api/lessons")).json() if l["id"] == lesson] == [writes]
     # Another editor doesn't see them, even on a published course, nor can put a lesson into it.
     assert all(l["id"] != lesson for l in (await other_editor.get("/api/lessons")).json())
@@ -246,7 +232,7 @@ async def test_ai_calls_and_costs_are_split_by_user(editor, admin):
     async with SessionLocal() as db:
         user_id = (await editor.get("/api/courses/" + str(ids["course_id"]))).json()["owner_id"]
         assert await gate._caller(db, gate.GateContext(chat_session_id=ids["chat_sid"])) == user_id
-        job = Job(kind="ingest", title="x", status="succeeded", course_id=ids["course_id"], user_id=user_id)
+        job = Job(kind="demo.sleep", title="x", status="succeeded", course_id=ids["course_id"], user_id=user_id)
         db.add(job)
         await db.flush()
         assert await gate._caller(db, gate.GateContext(job_id=job.id)) == user_id

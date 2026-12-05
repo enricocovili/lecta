@@ -25,7 +25,7 @@ from .tooling import obj as _obj
 
 _I = {"type": "integer"}
 
-# The asked page is seen at the size the import reads handwriting; the pages around it smaller (still legible).
+# The asked page is seen large enough to read handwriting; the pages around it smaller (still legible).
 ASKED_SIDE = ls.RENDER_SIDE
 NEAR_SIDE = 1100
 # An area picked on the asked page is cut from a picture this large, with this much room around it (page widths).

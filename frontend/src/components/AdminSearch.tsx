@@ -7,10 +7,8 @@ import { courseText } from "../lib/links";
 interface Result {
   files: { course_id: number; course_name: string; path: string; chapter_id: number | null; chapter_title: string | null; snippet: string; line: number | null }[];
   titles: { type: string; id: number; course_id?: number; title: string; course_name?: string }[];
-  sources: { id: number; name: string; kind: string }[];
 }
 
-const SOURCE_KIND: Record<string, string> = { pdf: "PDF", image: "immagine", photo: "foto", markdown: "Markdown", zip: "zip", text: "testo", pptx: "PowerPoint", docx: "Word" };
 
 /** The backend marks matches as <<term>>; fragments are joined with "...". */
 function Snippet({ text }: { text: string }) {
@@ -71,7 +69,7 @@ export default function AdminSearch() {
     timer.current = setTimeout(() => run(v), 350);
   };
 
-  const total = res ? res.titles.length + res.files.length + res.sources.length : 0;
+  const total = res ? res.titles.length + res.files.length : 0;
 
   return (
     <div className="sch-page">
@@ -186,27 +184,6 @@ export default function AdminSearch() {
               </div>
             )}
           </section>
-          {res.sources.length > 0 && (
-            <section>
-              <div className="section-label">
-                <span>
-                  Sorgenti <span className="mono">· {res.sources.length}</span>
-                </span>
-              </div>
-              <div className="card flush rows">
-                {res.sources.map((s) => (
-                  <a key={s.id} className="sch-row" href={`/admin/sources/${s.id}`}>
-                    <Icon name={s.kind === "image" || s.kind === "photo" ? "image" : "file"} />
-                    <span className="grow sch-row-main">
-                      <span className="mono sch-file">{s.name}</span>
-                    </span>
-                    <span className="badge">{SOURCE_KIND[s.kind] ?? s.kind}</span>
-                    <Icon name="chevron-right" className="sch-chev" />
-                  </a>
-                ))}
-              </div>
-            </section>
-          )}
         </div>
       )}
     </div>

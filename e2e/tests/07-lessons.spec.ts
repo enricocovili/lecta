@@ -411,44 +411,6 @@ test.describe.serial("Lezioni", () => {
     con.assertClean(EXPECTED);
   });
 
-  test("Integra appunti asks for the guidelines, or says the text will be automatic, then writes it into the subject", async ({ page }) => {
-    test.setTimeout(300_000);
-    const con = watchConsole(page);
-    await login(page);
-    await page.goto(`/admin/courses/${courseId}`);
-    await expect(page.getByTestId("overview-lesson")).toHaveCount(1);
-    await page.getByTestId("overview-lesson").getByRole("link", { name: "Lezione 1 - Sistemi LTI" }).click();
-    await page.waitForURL(/\/admin\/courses\/\d+\/lessons\/\d+$/);
-
-    await page.getByTestId("generate-open").click();
-    const dialog = page.getByRole("dialog");
-    // No guidelines yet: the notice says the text will be generated automatically.
-    await expect(dialog.getByTestId("guidelines-notice")).toContainText("genererò il testo in automatico");
-    await expect(dialog.getByTestId("generate-go")).toContainText("Integra appunti");
-    await expect(dialog.getByTestId("generate-complete")).toBeChecked(); // «Segna la lezione come completata», on by default
-    await dialog.getByTestId("guidelines").fill("Scrivi in modo discorsivo, con un esempio per ogni definizione.");
-    await expect(dialog.getByTestId("guidelines-notice")).toHaveCount(0);
-    await expect(dialog.getByTestId("generate-go")).toContainText("Integra con queste linee guida");
-    await dialog.getByTestId("generate-go").click();
-    await page.waitForURL(/\/admin\/jobs\/\d+$/);
-    await expect(page.locator(".page-head [data-status]").first()).toHaveAttribute("data-status", "succeeded", { timeout: 240_000 });
-    await expect(page.getByText(/^Nuovo capitolo «.*» in «Elettronica»/)).toBeVisible({ timeout: 30_000 });
-
-    // The guidelines stay with the subject, and the lesson remembers what it produced.
-    const settings = await page.request.get(`/api/courses/${courseId}`);
-    expect((await settings.json()).guidelines).toContain("discorsivo");
-    await page.goto(`/admin/courses/${courseId}`);
-    await expect(page.getByTestId("overview-lesson")).toContainText("nel testo dal");
-
-    // The annotated PDF has the three slides plus the page added by hand.
-    const href = (await page.getByTestId("overview-lesson").locator("a.pg-row-title").getAttribute("href"))!;
-    expect(href).toBe(`/admin/courses/${courseId}/lessons/1`);
-    const pdf = await page.request.get(`/api/lessons/${(await stored(page, href)).id}/annotated.pdf`);
-    expect(pdf.status()).toBe(200);
-    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
-    con.assertClean(EXPECTED);
-  });
-
   test("the assistant's button on a slide asks about it in a popup, with the pages around it and the whole lesson", async ({ page }) => {
     test.setTimeout(180_000);
     const con = watchConsole(page);
@@ -628,27 +590,19 @@ test.describe.serial("Lezioni", () => {
     con.assertClean(EXPECTED);
   });
 
-  test("the course page lists the lessons with their state and the chapters, each one click away", async ({ page }) => {
+  test("the course page lists the lessons with their state, each one click away", async ({ page }) => {
     const con = watchConsole(page);
     await login(page);
     await page.goto(`/admin/courses/${courseId}`);
     const lesson = page.getByTestId("overview-lesson");
     await expect(lesson).toHaveCount(1);
     await expect(lesson).toContainText("Lezione 1 - Sistemi LTI");
-    await expect(lesson.getByRole("switch")).toBeChecked(); // its text is in the course: completed
+    await expect(lesson.getByRole("switch")).not.toBeChecked(); // set back to «In corso» above
     // No lesson has a lab yet: the section says where labs come from.
     const lab = page.getByTestId("overview-lab");
     await expect(lab).toContainText("Ancora nessun laboratorio");
     await expect(lab.locator("a, button")).toHaveCount(0);
-    const chapter = page.getByTestId("overview-chapter").first();
-    const href = (await chapter.getAttribute("href"))!;
-    expect(href).toMatch(new RegExp(`^/admin/courses/${courseId}/testo\\?chapter=\\d+$`));
-    await chapter.click();
-    await page.waitForURL(/\/admin\/courses\/\d+\/testo\?chapter=\d+$/);
-    await expect(page.getByTestId("doc-preview")).toBeVisible();
-    // The text leads back to the course page, and the course page to a lesson.
-    await page.getByRole("link", { name: "Torna alla materia" }).click();
-    await page.waitForURL(new RegExp(`/admin/courses/${courseId}$`));
+    // The course page leads to a lesson.
     await page.getByTestId("overview-lesson").getByRole("link", { name: "Lezione 1 - Sistemi LTI" }).click();
     await page.waitForURL(/\/admin\/courses\/\d+\/lessons\/1$/);
     con.assertClean(EXPECTED);
@@ -1005,7 +959,6 @@ test.describe.serial("Lezioni", () => {
     await expect(r.getByTestId("lesson-page").first()).toContainText("campionamento");
     await expect(r.getByTestId("tool-pen")).toHaveCount(0);
     await expect(r.locator("textarea")).toHaveCount(0);
-    await expect(r.getByTestId("generate-open")).toHaveCount(0);
     await expect(r.getByTestId("share-open")).toHaveCount(0);
 
     // What the owner writes shows up on the reader's screen.
@@ -1056,7 +1009,6 @@ test.describe.serial("Lezioni", () => {
       await page.waitForURL(/\/admin\/courses\/\d+\/lessons\/\d+$/);
       await expect(page.getByTestId("lesson-page").first().locator("canvas.les-slide-canvas")).toBeVisible();
       await expect(page.getByTestId("tool-pen")).toBeVisible();
-      await expect(page.getByTestId("generate-open")).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow, "horizontal overflow in the lesson editor").toBeLessThanOrEqual(2);
       // The top bar fits too, with a readable title; what has no room in it is in the «…» menu.

@@ -1,16 +1,14 @@
-import { useState } from "react";
 import { Icon } from "../icons";
-import { SetCard, ToggleRow } from "./common";
+import { SetCard } from "./common";
 
 /** `full`: admins also see how to back up the whole server. */
 export default function BackupSettings({ full }: { full: boolean }) {
-  const [withSources, setWithSources] = useState(false);
   return (
     <div className="set-stack">
       <SetCard
         title="Esportazione"
         actions={
-          <a className="btn primary" href={`/api/export${withSources ? "?include_sources=true" : ""}`}>
+          <a className="btn primary" href="/api/export">
             <Icon name="download" />
             Esporta tutto
           </a>
@@ -20,14 +18,6 @@ export default function BackupSettings({ full }: { full: boolean }) {
           Scarica uno zip con i sorgenti LaTeX di ogni materia{full ? "" : " che puoi leggere"} (compreso il preambolo in uso), l'ultima bozza PDF e il PDF pubblicato. Viene trasmesso in
           streaming, quindi va bene anche per raccolte grandi.
         </p>
-        <div className="set-toggles">
-          <ToggleRow
-            title="Includi i file originali caricati"
-            hint="PDF, foto e Markdown così come li hai caricati."
-            checked={withSources}
-            onChange={setWithSources}
-          />
-        </div>
       </SetCard>
       {full && (
         <SetCard title="Backup completo e ripristino">

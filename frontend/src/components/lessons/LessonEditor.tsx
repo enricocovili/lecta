@@ -1,14 +1,12 @@
 // The lesson workspace, for taking notes during the lecture: every slide with room to draw on it (pen, highlighter, eraser;
 // mouse, stylus or finger) and Markdown notes next to it, saved as you write. Made to work on a tablet or a foldable laptop.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, fmtDay, get, patch } from "../../lib/api";
-import { courseText } from "../../lib/links";
+import { api, get, patch } from "../../lib/api";
 import { isAdmin, type Role } from "../../lib/roles";
 import { Icon } from "../icons";
 import Pop from "../workspace/Pop";
 import { Confirm, Seg, toast, toastError, useLocalStorage } from "../ui";
 import { FindBar, selectedWords, useLessonFind } from "./FindBar";
-import GenerateDialog from "./GenerateDialog";
 import { clampZoom, stepZoom, useGestures, ZOOM_MAX, ZOOM_MIN, type GestureOptions } from "./gestures";
 import ShareDialog from "./ShareDialog";
 import SlideAsk from "./SlideAsk";
@@ -23,15 +21,12 @@ export interface LessonData {
   number: number;
   course_id: number;
   course_name: string;
-  course_guidelines: string;
   title: string;
   status: LessonStatus;
   has_pdf: boolean;
   pdf_pages: number;
-  generated_at: string | null;
   chapter_id: number | null;
   last_page_id: number | null;
-  last_result: { chapters?: { chapter_id: number | null; title: string | null }[] } | null;
   /** the lesson's laboratory, if it has one */
   lab?: { files: number; comments: number } | null;
   pages: PageState[];
@@ -122,7 +117,6 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
   const [awake, setAwake] = useLocalStorage("lecta:lesson:awake", true);
   const [preview, setPreview] = useState(false);
   const [current, setCurrent] = useState(0);
-  const [showGenerate, setShowGenerate] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [askRemove, setAskRemove] = useState<number | null>(null);
   // What the select tool picked: strokes of one page.
@@ -396,20 +390,6 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
     }
   };
 
-  const summary = useMemo(
-    () => ({
-      id: lesson.id,
-      course_id: lesson.course_id,
-      course_name: lesson.course_name,
-      course_guidelines: lesson.course_guidelines,
-      chapter_id: lesson.chapter_id,
-      slides: pages.filter((p) => p.kind === "slide").length,
-      notes_pages: pages.filter((p) => p.notes.trim()).length,
-      ink_pages: pages.filter((p) => p.ink.length).length,
-      lab_comments: lesson.lab ? lesson.lab.comments : null,
-    }),
-    [lesson, pages],
-  );
 
   const labels = useMemo(() => pages.map((_, i) => pageLabel(pages, i)), [pages]);
   const findWhere = find.hit ? `${labels[pages.findIndex((p) => p.id === find.hit!.pid)] ?? ""}${find.hit.where === "notes" ? ", appunti" : ""}` : null;
@@ -467,12 +447,6 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
             <span className="sr-only">{SAVE_LABEL[store.saveState]}</span>
           </button>
           )}
-          {inApp && lesson.generated_at && lesson.last_result?.chapters?.length ? (
-            <a className="btn ghost hide-mobile" href={courseText(lesson.course_id, { chapter: lesson.last_result.chapters[0].chapter_id })} title="Apri il testo generato da questa lezione">
-              <Icon name="book" />
-              <span className="wsb-lbl">Testo del {fmtDay(lesson.generated_at)}</span>
-            </a>
-          ) : null}
           <Pop
             label="Scarica"
             className="ghost icon les-wide"
@@ -512,20 +486,6 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
             <button type="button" className="btn les-wide" onClick={() => setShowShare(true)} data-testid="share-open" title="Condividi la lezione con un link, in sola lettura o modificabile">
               <Icon name="link" />
               <span className="wsb-lbl">Condividi</span>
-            </button>
-          )}
-          {owner && (
-            <button
-              type="button"
-              className="btn primary wsb-review"
-              onClick={async () => {
-                await store.flushAll();
-                setShowGenerate(true);
-              }}
-              data-testid="generate-open"
-              title="Integra appunti e slide nel testo da studiare della materia"
-            >
-              Integra appunti
             </button>
           )}
           <button type="button" className="btn ghost icon les-wide" data-theme-toggle aria-label="Cambia tema" title="Tema chiaro / scuro">
@@ -807,7 +767,6 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
         />
       )}
       {showShare && <ShareDialog lessonId={lesson.id} onChange={(n) => setHasShares(n > 0)} onClose={() => setShowShare(false)} />}
-      {showGenerate && <GenerateDialog lesson={summary} beforeSend={store.flushAll} onClose={() => setShowGenerate(false)} />}
     </div>
   );
 }

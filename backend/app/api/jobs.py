@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import SessionLocal, get_db
-from ..models import AuditLog, IngestFigure, IngestItem, Job, JobLog
+from ..models import AuditLog, Job, JobLog
 from ..security.access import Access, job_access, jobs_readable
 from ..services import jobs as jobs_svc
 
@@ -151,7 +151,7 @@ def _signature(entry: JobLog) -> str:
 
 @router.get("/jobs/{job_id}/problems")
 async def job_problems(job_id: int, db: AsyncSession = Depends(get_db)) -> dict:
-    """Warnings/errors grouped by kind of problem, AI calls per task, figure outcomes."""
+    """Warnings/errors grouped by kind of problem, and AI calls per task."""
     j = await _job(db, job_id)
     rows = (
         await db.execute(select(JobLog).where(JobLog.job_id == job_id, JobLog.level.in_(("warn", "error"))).order_by(JobLog.id))
@@ -201,24 +201,10 @@ async def job_problems(job_id: int, db: AsyncSession = Depends(get_db)) -> dict:
         n = c["ok"] + c["error"] + c["other"]
         c["avg_ms"] = int(c.pop("ms") / n) if n else 0
 
-    figs = list((await db.execute(select(IngestFigure).where(IngestFigure.job_id == job_id).order_by(IngestFigure.id))).scalars())
-    labels = dict((await db.execute(select(IngestItem.id, IngestItem.label).where(IngestItem.job_id == job_id))).all())
-    by_status: dict[str, int] = {}
-    by_origin: dict[str, int] = {}
-    for f in figs:
-        by_status[f.status] = by_status.get(f.status, 0) + 1
-        by_origin[f.origin] = by_origin.get(f.origin, 0) + 1
-    # Pictures that didn't end up in the notes (the model dropped them, or the job stopped before writing).
-    troubled = [
-        {"id": f.id, "key": f.key, "item": labels.get(f.item_id), "status": f.status, "origin": f.origin,
-         "crop_url": f"/api/blobs/figures/{f.id}/crop" if f.crop_blob else None}
-        for f in figs if f.status in ("dropped", "pending")
-    ]
     return {
         "job": {"id": j.id, "status": j.status, "error": j.error, "at": j.progress_text},
         "problems": problems,
         "calls": sorted(calls.values(), key=lambda c: (-c["error"], c["task"])),
-        "figures": {"total": len(figs), "by_status": by_status, "by_origin": by_origin, "troubled": troubled[:300]},
     }
 
 
@@ -281,17 +267,17 @@ async def retry(job_id: int, body: RetryIn, db: AsyncSession = Depends(get_db)) 
 
 
 @router.delete("/jobs/{job_id}")
-async def delete_job(job_id: int, purge: bool = False, db: AsyncSession = Depends(get_db)) -> dict:
-    """Delete a finished job. `purge` also removes its upload."""
+async def delete_job(job_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    """Delete a finished job."""
     j = await _job(db, job_id)
     if j.status not in jobs_svc.FINISHED:
         raise HTTPException(status_code=409, detail="Annulla l'attività prima di eliminarla")
-    return {"deleted": [job_id], **await jobs_svc.delete_job(db, j, purge=purge)}
+    await jobs_svc.delete_job(db, j)
+    return {"deleted": [job_id]}
 
 
 class BulkDeleteIn(BaseModel):
     status: str = Field(pattern="^(failed|cancelled|succeeded)$")
-    purge: bool = False
 
 
 @router.post("/jobs/delete")
@@ -299,8 +285,6 @@ async def delete_jobs(body: BulkDeleteIn, acc: Access = Depends(job_access), db:
     """Delete every job with the given finished status (of those the user may delete: theirs, or all for an admin)."""
     rows = list((await db.execute(select(Job).where(Job.status == body.status, jobs_readable(acc.user)).order_by(Job.id))).scalars())
     ids = [j.id for j in rows]
-    totals = {"uploads": 0}
     for j in rows:
-        for k, v in (await jobs_svc.delete_job(db, j, purge=body.purge)).items():
-            totals[k] += v
-    return {"deleted": ids, **totals}
+        await jobs_svc.delete_job(db, j)
+    return {"deleted": ids}

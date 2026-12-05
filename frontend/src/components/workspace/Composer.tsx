@@ -19,7 +19,7 @@ export type QuickAction = { label: string; text: string; mode: Mode };
 
 export const QUICK_ACTIONS: QuickAction[] = [
   { label: "Riassumi il capitolo", text: "Riassumi il capitolo in pochi punti chiari, per un ripasso veloce.", mode: "explain" },
-  { label: "Trova lacune rispetto alle fonti", text: "Confronta il testo con le fonti caricate e dimmi cosa manca o è trattato in modo incompleto.", mode: "explain" },
+  { label: "Trova lacune", text: "Dimmi cosa manca nel testo o è trattato in modo incompleto.", mode: "explain" },
   { label: "Migliora la struttura", text: "Migliora la struttura: ordine degli argomenti, titoli delle sezioni e passaggi tra un punto e l'altro.", mode: "edit" },
   { label: "Aggiungi esempi", text: "Aggiungi esempi svolti nei punti in cui aiutano a capire.", mode: "edit" },
 ];

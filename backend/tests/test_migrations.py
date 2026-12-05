@@ -78,3 +78,29 @@ def test_the_readers_notes_go_and_their_table_comes_back_empty(scratch_db):  # n
     assert run(dsn, "SELECT count(*) AS n FROM draft_notes")[0]["n"] == 0
     upgrade_to("head")
     assert run(dsn, tables)[0]["n"] == 0
+
+
+def test_the_import_goes_and_its_tables_come_back_empty(scratch_db):  # noqa: F811
+    dsn, upgrade_to = scratch_db
+    tables = """SELECT count(*) AS n FROM information_schema.tables
+        WHERE table_name IN ('uploads', 'source_files', 'source_links', 'ingest_items', 'ingest_figures')"""
+    upgrade_to("0035")
+    (user,) = run(dsn, "INSERT INTO users (username, role) VALUES ('me', 'editor') RETURNING id")
+    (course,) = run(dsn, "INSERT INTO courses (name, slug, owner_id) VALUES ('Segnali', 'segnali', $1) RETURNING id", user["id"])
+    run(dsn, "INSERT INTO lessons (course_id, number, title, last_result, generated_at) VALUES ($1, 1, 'Lezione 1', '{}', now())", course["id"])
+    (up,) = run(dsn, "INSERT INTO uploads (status, file_count, total_size, via) VALUES ('done', 1, 10, 'lesson') RETURNING id")
+    run(dsn, "INSERT INTO source_files (upload_id, name, kind, size, status) VALUES ($1, 'slide.pdf', 'pdf', 10, 'ok')", up["id"])
+    run(dsn, "INSERT INTO prompts (key, version, text, active) VALUES ('notes.compose', 1, 'mine', true), ('lesson.system', 1, 'mine', true)")
+    run(dsn, """INSERT INTO settings (key, value) VALUES ('roles', '{"chat": {}, "vision": {}}'), ('categorization', '{}')
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value""")
+    upgrade_to("0036")
+    assert run(dsn, tables)[0]["n"] == 0
+    assert [r["key"] for r in run(dsn, "SELECT key FROM prompts")] == ["lesson.system"]
+    assert run(dsn, "SELECT value FROM settings WHERE key = 'roles'")[0]["value"] in ({"chat": {}}, '{"chat": {}}')
+    assert not run(dsn, "SELECT 1 FROM settings WHERE key = 'categorization'")
+    command.downgrade(AlembicConfig(ALEMBIC_INI), "0035")
+    assert run(dsn, tables)[0]["n"] == 5 and run(dsn, "SELECT count(*) AS n FROM uploads")[0]["n"] == 0
+    assert run(dsn, "SELECT last_result FROM lessons")[0]["last_result"] is None
+    upgrade_to("head")
+    assert run(dsn, tables)[0]["n"] == 0
+

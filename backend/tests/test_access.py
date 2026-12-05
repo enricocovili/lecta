@@ -44,13 +44,6 @@ VIEWER = """
     GET    /api/courses/{course_id}/builds/{build_id}/log
     GET    /api/courses/{course_id}/pdf
     GET    /api/courses/{course_id}/publish
-    GET    /api/sources/{sid}
-    GET    /api/sources/{sid}/raw
-    GET    /api/blobs/items/{item_id}/{which}
-    GET    /api/blobs/figures/{fig_id}/{which}
-    GET    /api/jobs/{job_id}/ingest
-    GET    /api/courses/{course_id}/sources
-    GET    /api/courses/{course_id}/chapters/{chapter_id}/sources
     GET    /api/chat/sessions
     GET    /api/chat/sessions/{sid}
     GET    /api/chat/replies/{rid}/events
@@ -115,7 +108,6 @@ EDITOR = """
     DELETE /api/lessons/{lesson_id}/pages/{page_id}
     POST   /api/lessons/{lesson_id}/pages/restore
     POST   /api/lessons/{lesson_id}/sync
-    POST   /api/lessons/{lesson_id}/generate
     POST   /api/lessons/{lesson_id}/lab
     DELETE /api/lessons/{lesson_id}/lab
     PUT    /api/lessons/{lesson_id}/lab/notes

@@ -9,18 +9,18 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import notify
-from ..models import IngestFigure, IngestItem, Job, JobLog, JobStep, SourceFile, SourceLink, Upload
+from ..models import Job, JobLog, JobStep
 
 CHANNEL = "lecta_jobs"
 ACTIVE = ("queued", "running")
 FINISHED = ("succeeded", "failed", "cancelled")
 
 # Lower value = picked first.
-PRIORITY = {"interactive": 1, "ingest": 5, "publish": 3, "index": 8, "maintenance": 9}
+PRIORITY = {"interactive": 1, "normal": 5, "publish": 3, "index": 8, "maintenance": 9}
 
 
 async def enqueue(
@@ -29,7 +29,7 @@ async def enqueue(
     payload: dict[str, Any] | None = None,
     *,
     title: str = "",
-    priority: int | str = "ingest",
+    priority: int | str = "normal",
     course_id: int | None = None,
     user_id: int | None = None,
     parent_id: int | None = None,
@@ -82,43 +82,8 @@ async def active_count(db: AsyncSession) -> int:
     return (await db.execute(select(func.count()).select_from(Job).where(Job.status.in_(ACTIVE)))).scalar_one()
 
 
-async def delete_job(db: AsyncSession, job: Job, *, purge: bool = False) -> dict[str, int]:
-    """Delete a finished job with its logs, steps and scratch data.
-
-    With `purge` the job's upload (with its source files) goes too, when nothing
-    written into a course came from it.
-    """
-    from ..pipeline.common import cleanup_job_dirs
-
-    job_id = job.id
-    out = {"uploads": 0}
-    await db.execute(delete(IngestFigure).where(IngestFigure.job_id == job_id))
-    await db.execute(delete(IngestItem).where(IngestItem.job_id == job_id))
-    upload_ids = list((await db.execute(select(Upload.id).where(Upload.job_id == job_id))).scalars())
-    removed: list[int] = []
-    if purge:
-        for uid in upload_ids:
-            linked = (
-                await db.execute(
-                    select(SourceLink.id).join(SourceFile, SourceFile.id == SourceLink.source_file_id).where(SourceFile.upload_id == uid).limit(1)
-                )
-            ).first()
-            if not linked:
-                await db.execute(delete(Upload).where(Upload.id == uid))  # source files cascade
-                removed.append(uid)
-    await db.execute(update(Upload).where(Upload.job_id == job_id).values(job_id=None))
-    await db.execute(delete(Job).where(Job.id == job_id))  # logs and steps cascade
+async def delete_job(db: AsyncSession, job: Job) -> None:
+    """Delete a finished job with its logs and steps."""
+    await db.execute(delete(Job).where(Job.id == job.id))  # logs and steps cascade
     await db.commit()
-    cleanup_job_dirs(job_id)
-    for uid in removed:
-        _remove_upload_dir(uid)
-    out["uploads"] = len(removed)
-    return out
 
-
-def _remove_upload_dir(upload_id: int) -> None:
-    import shutil
-
-    from ..config import config
-
-    shutil.rmtree(config.data_dir / "uploads" / str(upload_id), ignore_errors=True)

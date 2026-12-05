@@ -10,14 +10,11 @@ import { Confirm, Empty, ErrorBox, fmtWhen, Loading, Progress, toast, toastError
 const FINISHED = ["succeeded", "failed", "cancelled"];
 const ACTIVE = ["queued", "running"];
 
-type DeleteResult = { deleted: number[]; uploads: number };
+type DeleteResult = { deleted: number[] };
 
 function deletedText(r: DeleteResult): string {
-  const extra = [
-    r.uploads && `${r.uploads} ${r.uploads === 1 ? "caricamento" : "caricamenti"}`,
-  ].filter(Boolean);
   const n = r.deleted.length;
-  return `${n === 1 ? "Eliminata 1 attività" : `Eliminate ${n} attività`}` + (extra.length ? `, ${extra.join(", ")}` : "");
+  return n === 1 ? "Eliminata 1 attività" : `Eliminate ${n} attività`;
 }
 
 const STATUS_PLURAL: Record<string, string> = { failed: "con errori", succeeded: "completate", cancelled: "annullate" };
@@ -34,23 +31,14 @@ function DeleteJobs({
   onDone: () => void;
   onClose: () => void;
 }) {
-  const [purge, setPurge] = useState(false);
   return (
     <Confirm
       title={jobId ? `Eliminare l'attività #${jobId}?` : `Eliminare tutte le attività ${STATUS_PLURAL[status ?? ""] ?? status}?`}
       danger
       confirmLabel="Elimina"
-      message={
-        <div className="stack">
-          <p style={{ margin: 0 }}>Il log e i progressi salvati vengono cancellati: non sarà più possibile riprovare.</p>
-          <label className="check">
-            <input type="checkbox" checked={purge} onChange={(e) => setPurge(e.target.checked)} />
-            Elimina anche i file letti (a meno che qualcosa sia già in una materia)
-          </label>
-        </div>
-      }
+      message="Il log e i progressi salvati vengono cancellati: non sarà più possibile riprovare."
       onConfirm={async () => {
-        const r = jobId ? await del<DeleteResult>(`/api/jobs/${jobId}?purge=${purge}`) : await post<DeleteResult>("/api/jobs/delete", { status, purge });
+        const r = jobId ? await del<DeleteResult>(`/api/jobs/${jobId}`) : await post<DeleteResult>("/api/jobs/delete", { status });
         toast(deletedText(r));
         onDone();
       }}
@@ -72,13 +60,6 @@ function jobSubtitle(j: Job): { text: string; tone: Tone } {
   if (j.kind === "publish") {
     parts.push("Compilato e pubblicato");
     if (typeof r.chapters === "number") parts.push(`${r.chapters} capitoli`);
-  } else if (j.kind === "ingest") {
-    const summary = r.summary as { items?: number } | undefined;
-    const groups = (Array.isArray(r.groups) ? r.groups : []) as { type?: string }[];
-    const written = groups.filter((g) => g.type === "new_chapter" || g.type === "append").length;
-    parts.push(jobKindLabel(j.kind));
-    if (summary?.items) parts.push(`${summary.items} ${summary.items === 1 ? "elemento analizzato" : "elementi analizzati"}`);
-    if (written) parts.push(`${written} ${written === 1 ? "capitolo scritto" : "capitoli scritti"}`);
   } else parts.push(jobKindLabel(j.kind));
   return { text: parts.join(" · "), tone: "" };
 }

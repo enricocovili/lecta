@@ -40,11 +40,10 @@ Settings → **Providers** → *Add provider*:
 2. Base URL (optional; defaults to the official endpoint) and API key (stored encrypted with a key generated on first
    boot, never shown again).
 3. *Test connection* / *Fetch models*, then set per-model prices (USD per million tokens) for the cost log.
-4. Settings → **Models**: assign a model (and an optional fallback, used when the primary fails) to each role: pages
-   read with their picture (vision), handwriting, text pages and fixes, placement, AI assistant (needs tool calling:
-   Anthropic, OpenAI-compatible chat completions, Gemini).
+4. Settings → **Models**: assign a model (and an optional fallback, used when the primary fails) to the AI assistant
+   (needs tool calling and pictures: Anthropic, OpenAI-compatible chat completions, Gemini).
 
-The material you upload and your chat messages are sent to the providers you configure; choosing providers you trust
+The lessons' pages, the labs' files and your chat messages are sent to the providers you configure; choosing providers you trust
 (and their data-retention terms) is up to you. Settings → **AI e costi** shows the request limits, costs per month and
 per job, and a log of every call (provider, model, task, tokens, cost, duration, errors; payloads are not stored).
 

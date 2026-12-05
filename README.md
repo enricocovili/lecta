@@ -5,7 +5,7 @@ Self-hosted platform for university notes, worked on with an AI assistant.
 * **Lessons**: take notes during the lecture, Markdown next to every slide and pen strokes over it, on a tablet or a
   laptop; stuck on a slide, its ✦ button asks the assistant about it in a popup (it sees the slides around it and reads the whole
   lesson); a lesson's **lab** holds the files explained in class, to read and comment.
-* **Study text**: «Integra appunti» turns a lesson into the study text of its course, typeset by LaTeX. You read it as a
+* **Study text**: each course has a study text typeset by LaTeX. You read it as a
   draft, and an **AI assistant** that reads and changes everything in the course does the editing (one click undoes an
   answer); a double click on a passage lets you write it yourself, in place. The LaTeX project can be downloaded
   whenever you want: plain LaTeX with standard packages, so it compiles in any editor.
@@ -35,7 +35,6 @@ Details: [docs/DEPLOY.md](docs/DEPLOY.md).
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | services and networks, security boundaries, LaTeX sandbox, jobs |
 | [WORKSPACE.md](docs/WORKSPACE.md) | courses, the draft, the assistant, publishing, search and export |
 | [LESSONS.md](docs/LESSONS.md) · [LABS.md](docs/LABS.md) | lessons and their labs |
-| [IMPORT.md](docs/IMPORT.md) | from a lesson to the study text: extraction, reading, writing, placement |
 | [AI-WORKSPACE.md](docs/AI-WORKSPACE.md) | API contract of the draft and the assistant |
 | [STATUS.md](docs/STATUS.md) · [DECISIONS.md](docs/DECISIONS.md) · [PLAN.md](docs/PLAN.md) | where things stand, choices made, the original plan |
 

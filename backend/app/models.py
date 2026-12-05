@@ -178,7 +178,6 @@ class ProjectFile(Base):
     is_text: Mapped[bool] = mapped_column(Boolean)
     text_content: Mapped[str | None] = mapped_column(Text)
     tsv: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
-    # e.g. {"origin": "source", "source_file_id": 12} for images cropped from uploads
     meta: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     updated_at: Mapped[datetime] = _now()
 
@@ -187,8 +186,7 @@ class ProjectFile(Base):
 
 
 class Lesson(Base):
-    """A lecture worked on live: the slides (PDF) with the student's typed notes and pen strokes per page.
-    The lesson is the input of the import: notes and annotated slides become the course text."""
+    """A lecture worked on live: the slides (PDF) with the student's typed notes and pen strokes per page."""
 
     __tablename__ = "lessons"
     __table_args__ = (Index("ux_lessons_course_number", "course_id", "number", unique=True),)
@@ -197,16 +195,12 @@ class Lesson(Base):
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
     number: Mapped[int] = mapped_column(Integer)  # 1, 2, 3… within the course: the lesson's address is course/lessons/number
     title: Mapped[str] = mapped_column(String(300))
-    # working | completed: completed once its text is merged into the course notes (a generation wrote it into a chapter,
-    # unless asked not to mark it); it stays so until it is set back by hand.
+    # working | completed: the student marks it completed by hand (the «Completata» switch).
     status: Mapped[str] = mapped_column(String(12), default="working", server_default="working")
     pdf_blob: Mapped[str | None] = mapped_column(String(64))  # the slides, in the blob store
     pdf_name: Mapped[str | None] = mapped_column(Text)
     pdf_pages: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # The latest text generation: {job_id, at, chapters: [{course_id, chapter_id, title}]}
-    last_result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    generated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The chapter holding this lesson's text (its section is between «lezione N» markers): generating again updates it there.
+    # The chapter holding this lesson's text (its section is between «lezione N» markers), as the import left it.
     chapter_id: Mapped[int | None] = mapped_column(ForeignKey("chapters.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
@@ -479,116 +473,6 @@ class AuditLog(Base):
     # Whose call it was (the conversation's or the job's user; None: the server or a provider test). Not a foreign
     # key: the log outlives users.
     user_id: Mapped[int | None] = mapped_column(Integer)
-
-
-# --------------------------------------------------------------------------- uploads & sources
-
-
-class Upload(Base):
-    __tablename__ = "uploads"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    status: Mapped[str] = mapped_column(String(20), default="receiving")  # receiving | queued | done | failed
-    target_course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
-    target_chapter_id: Mapped[int | None] = mapped_column(ForeignKey("chapters.id", ondelete="SET NULL"))
-    note: Mapped[str | None] = mapped_column(Text)
-    job_id: Mapped[int | None] = mapped_column(BigInteger)
-    file_count: Mapped[int] = mapped_column(Integer, default=0)
-    total_size: Mapped[int] = mapped_column(BigInteger, default=0)
-    via: Mapped[str] = mapped_column(String(20), default="web")  # lesson; web | quick: older uploads of loose files
-    created_at: Mapped[datetime] = _now()
-
-
-class SourceFile(Base):
-    """A file handed to the import by a lesson: its slides, its notes, its pages written by hand. Kept privately."""
-
-    __tablename__ = "source_files"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    upload_id: Mapped[int] = mapped_column(ForeignKey("uploads.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(Text)  # original file name (untrusted hint)
-    kind: Mapped[str] = mapped_column(String(20))  # pdf | image | markdown | text | zip | unsupported | junk
-    mime: Mapped[str | None] = mapped_column(String(100))
-    size: Mapped[int] = mapped_column(BigInteger, default=0)
-    blob: Mapped[str | None] = mapped_column(String(64))
-    pages: Mapped[int | None] = mapped_column(Integer)
-    language: Mapped[str | None] = mapped_column(String(8))
-    status: Mapped[str] = mapped_column(String(20), default="ok")  # ok | skipped | unsupported | error
-    reason: Mapped[str | None] = mapped_column(Text)
-    meta: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
-    created_at: Mapped[datetime] = _now()
-
-
-class SourceLink(Base):
-    """Which course/chapter a source file contributed to."""
-
-    __tablename__ = "source_links"
-    __table_args__ = (UniqueConstraint("source_file_id", "course_id", "chapter_id"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    source_file_id: Mapped[int] = mapped_column(ForeignKey("source_files.id", ondelete="CASCADE"), index=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
-    chapter_id: Mapped[int | None] = mapped_column(ForeignKey("chapters.id", ondelete="SET NULL"))
-    job_id: Mapped[int | None] = mapped_column(BigInteger)  # the import that added it
-    created_at: Mapped[datetime] = _now()
-
-
-class IngestItem(Base):
-    """One entry of an ingestion manifest: a page of a PDF, a photo, a Markdown file…"""
-
-    __tablename__ = "ingest_items"
-    __table_args__ = (UniqueConstraint("job_id", "key"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    job_id: Mapped[int] = mapped_column(BigInteger, index=True)
-    upload_id: Mapped[int] = mapped_column(Integer, index=True)
-    source_file_id: Mapped[int] = mapped_column(Integer)
-    page: Mapped[int | None] = mapped_column(Integer)  # 1-based
-    key: Mapped[str] = mapped_column(String(40))  # i1, i2, ...
-    position: Mapped[int] = mapped_column(Integer)
-    kind: Mapped[str] = mapped_column(String(20))  # slide | annotated_slide | handwritten | typed | photo | markdown | text | unknown
-    kind_source: Mapped[str] = mapped_column(String(10), default="local")  # local | vision
-    label: Mapped[str] = mapped_column(Text, default="")
-    text: Mapped[str | None] = mapped_column(Text)  # text layer / transcription
-    latex: Mapped[str | None] = mapped_column(Text)  # markdown → LaTeX (pandoc)
-    annotations: Mapped[str | None] = mapped_column(Text)
-    title: Mapped[str | None] = mapped_column(Text)
-    image_blob: Mapped[str | None] = mapped_column(String(64))  # model input (≈150 DPI)
-    preview_blob: Mapped[str | None] = mapped_column(String(64))  # thumbnail
-    width: Mapped[int | None] = mapped_column(Integer)
-    height: Mapped[int | None] = mapped_column(Integer)
-    language: Mapped[str | None] = mapped_column(String(8))
-    group_key: Mapped[str | None] = mapped_column(String(40))
-    meta: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
-
-
-class IngestFigure(Base):
-    """A picture found in the sources (embedded image, vector drawing, drawing seen by the model, Markdown image)."""
-
-    __tablename__ = "ingest_figures"
-    __table_args__ = (UniqueConstraint("job_id", "key"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    job_id: Mapped[int] = mapped_column(BigInteger, index=True)
-    item_id: Mapped[int | None] = mapped_column(Integer)
-    key: Mapped[str] = mapped_column(String(60))  # temporary id used in generated LaTeX (figj12n3)
-    origin: Mapped[str] = mapped_column(String(20))  # image | vector | drawing | md_image
-    source_ref: Mapped[str] = mapped_column(Text)  # provenance ref of the original
-    crop_blob: Mapped[str | None] = mapped_column(String(64))
-    code_text: Mapped[str | None] = mapped_column(Text)  # mermaid / ascii source
-    bbox: Mapped[list[Any] | None] = mapped_column(JSONB)
-    description: Mapped[str | None] = mapped_column(Text)
-    description_ref: Mapped[str | None] = mapped_column(Text)  # provenance of the description (model output)
-    classification: Mapped[str | None] = mapped_column(String(20))
-    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | used | appended | dropped
-    code: Mapped[str | None] = mapped_column(Text)  # final TikZ/pgfplots code
-    latex_inline: Mapped[str | None] = mapped_column(Text)
-    caption: Mapped[str | None] = mapped_column(Text)
-    render_blob: Mapped[str | None] = mapped_column(String(64))
-    iterations: Mapped[int] = mapped_column(Integer, default=0)
-    log: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
-    group_key: Mapped[str | None] = mapped_column(String(40))
-    path: Mapped[str | None] = mapped_column(Text)  # images/… in the course, once written
 
 
 # --------------------------------------------------------------------------- retrieval index

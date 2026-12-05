@@ -37,20 +37,10 @@ interface CallStats {
   sample_error_id: number | null;
 }
 
-interface TroubledFigure {
-  id: number;
-  key: string;
-  item: string | null;
-  status: string;
-  origin: string;
-  crop_url: string | null;
-}
-
 interface Problems {
   job: { id: number; status: string; error: string | null; at: string | null };
   problems: Problem[];
   calls: CallStats[];
-  figures: { total: number; by_status: Record<string, number>; by_origin: Record<string, number>; troubled: TroubledFigure[] };
 }
 
 /** What a problem kind means, in plain words, and what usually helps. */
@@ -102,8 +92,6 @@ function Items({ items, onPick }: { items: string[]; onPick?: (item: string) => 
   );
 }
 
-const FIG_STATUS: Record<string, string> = { used: "inserite", appended: "aggiunte in fondo", dropped: "non usate", pending: "in attesa" };
-const FIG_ORIGIN: Record<string, string> = { image: "immagine", vector: "disegno vettoriale", drawing: "disegno dalla pagina", md_image: "immagine Markdown" };
 
 function ProblemsView({
   data,
@@ -114,8 +102,7 @@ function ProblemsView({
   onShow: (f: { kind?: string; q?: string }) => void;
   onAudit: (id: number) => void;
 }) {
-  const { problems, calls, figures, job } = data;
-  const figTotal = Object.entries(figures.by_status);
+  const { problems, calls, job } = data;
   return (
     <div className="stack">
       {job.status === "failed" && job.error && (
@@ -224,49 +211,6 @@ function ProblemsView({
         </>
       )}
 
-      {figures.total > 0 && (
-        <>
-          <div className="section-label">Immagini</div>
-          <div className="row small">
-            {figTotal.map(([st, n]) => (
-              <span key={st} className={`badge ${st === "used" ? "ok" : st === "appended" ? "warn" : ""}`}>
-                {n} {FIG_STATUS[st] ?? st}
-              </span>
-            ))}
-            {Object.entries(figures.by_origin ?? {}).map(([o, n]) => (
-              <span key={o} className="tiny muted">
-                {n} {FIG_ORIGIN[o] ?? o}
-              </span>
-            ))}
-            {figures.by_status.pending ? <span className="tiny muted">in attesa = l'attività si è fermata prima di scrivere gli appunti</span> : null}
-          </div>
-          {figures.troubled.length > 0 && (
-            <div className="pg-problems">
-              {figures.troubled.map((f) => (
-                <div key={f.id} className="pg-problem pg-fig-trouble">
-                  <div className="row pg-fig-thumbs">
-                    {f.crop_url && <img src={f.crop_url} alt="immagine" />}
-                  </div>
-                  <div className="grow stack" style={{ gap: "0.25rem", minWidth: 0 }}>
-                    <div className="row pg-problem-tags">
-                      <strong className="mono small">{f.key}</strong>
-                      <span className="badge">{FIG_STATUS[f.status] ?? f.status}</span>
-                      <span className="faint tiny">{FIG_ORIGIN[f.origin] ?? f.origin}</span>
-                      {f.item && <span className="muted tiny">{f.item}</span>}
-                    </div>
-                    <div>
-                      <button className="btn sm ghost" onClick={() => onShow({ q: f.key })}>
-                        <Icon name="list" />
-                        Mostra righe
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
     </div>
   );
 }

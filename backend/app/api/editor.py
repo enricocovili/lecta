@@ -80,7 +80,7 @@ class SaveIn(BaseModel):
 @router.put("/courses/{course_id}/files/content")
 async def save_content(course_id: int, body: SaveIn, acc: Access = Depends(access), db: AsyncSession = Depends(get_db)) -> dict:
     c = await load_course(db, course_id, acc)
-    # Serialise with AI imports writing into the same course (they lock the course row too).
+    # Serialise with the assistant writing into the same course (it locks the course row too).
     await db.execute(select(Course.id).where(Course.id == c.id).with_for_update())
     if body.path == "preamble.tex":
         c.preamble_override = body.content

@@ -1,9 +1,9 @@
-"""Lessons: the ink of a page, the notes as Markdown for the import, and pages drawn with their strokes.
+"""Lessons: the ink of a page, the notes as Markdown, and pages drawn with their strokes.
 
 Ink is stored the way the browser draws it: strokes in units of the page's width (so the same numbers fit
 any zoom and screen), y measured in page widths too. Typed text written on a page is an item of the same list
 (`t: "text"`, its top-left corner in `p`, its font size in `w`, and in `m` how it is stretched or turned around that corner), so it is selected, moved, scaled and erased like a stroke. Rendering here (PyMuPDF) is for the annotated PDF
-download and for the pictures the reading model gets of pages that carry handwriting.
+download and for the pictures of the pages the lesson's assistant looks at.
 """
 
 from __future__ import annotations
@@ -88,11 +88,7 @@ def _clean_matrix(m: Any) -> list[float]:
     return [round(float(v), 4) for v in m]
 
 
-def has_ink(ink: Any) -> bool:
-    return bool(ink)
-
-
-# --------------------------------------------------------------------------- the notes as Markdown for the import
+# --------------------------------------------------------------------------- the notes as Markdown
 
 
 def slide_number_before(pages: list[dict[str, Any]], index: int) -> int:
@@ -217,30 +213,6 @@ def _image(page: fitz.Page, side: int) -> Image.Image:
     return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
 
-def render_slide(pdf_path: Path | str, slide_page: int, strokes: list[dict[str, Any]], side: int = RENDER_SIDE) -> Image.Image:
-    """A slide with the strokes on it, as a picture."""
-    with LOCK:
-        doc = fitz.open(str(pdf_path))
-        try:
-            page = doc[slide_page - 1]
-            draw_strokes(page, strokes)
-            return _image(page, side)
-        finally:
-            doc.close()
-
-
-def render_blank(ratio: float, strokes: list[dict[str, Any]], side: int = RENDER_SIDE) -> Image.Image:
-    """A blank page (white, the given height/width) with the strokes on it, as a picture."""
-    with LOCK:
-        doc = fitz.open()
-        try:
-            page = doc.new_page(width=1000, height=1000 * max(0.2, min(ratio, 5.0)))
-            draw_strokes(page, strokes)
-            return _image(page, side)
-        finally:
-            doc.close()
-
-
 def render_pages(pdf_path: Path | str | None, pages: list[dict[str, Any]], sides: list[int]) -> list[Image.Image]:
     """Several pages of a lesson (slides or blank pages, with their strokes) as pictures, the PDF opened once; `sides` is the
     longest side of each picture."""
@@ -298,28 +270,6 @@ def annotated_pdf(pdf_path: Path | str | None, pages: list[dict[str, Any]]) -> b
             if src is not None:
                 src.close()
             out.close()
-
-
-def subset_pdf(pdf_path: Path | str, keep: list[int]) -> bytes:
-    """The given pages (1-based, in this order) of a PDF as a new PDF: the slides of a lesson that were not deleted."""
-    with LOCK:
-        src = fitz.open(str(pdf_path))
-        out = fitz.open()
-        try:
-            for n in keep:
-                out.insert_pdf(src, from_page=n - 1, to_page=n - 1)
-            return out.tobytes(garbage=3, deflate=True)
-        finally:
-            src.close()
-            out.close()
-
-
-def renumber_slides(pages: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[int]]:
-    """Slides that were deleted leave gaps in the PDF's numbering. Returns the pages with the remaining slides numbered 1, 2, 3…
-    (what the import's text calls «Slide N») and the original PDF pages that remain, in order."""
-    keep = [int(p["slide_page"]) for p in pages if p.get("kind") == "slide" and p.get("slide_page")]
-    number = {old: i for i, old in enumerate(keep, start=1)}
-    return [{**p, "slide_page": number[p["slide_page"]]} if p.get("kind") == "slide" and p.get("slide_page") else p for p in pages], keep
 
 
 def pdf_page_ratios(path: Path | str) -> list[float]:

@@ -307,7 +307,7 @@ test.describe("Passkey", () => {
     await openCourse(author, /Algebra Lineare/);
     await expect(author.getByTestId("read-only")).toHaveText(`Sola lettura · di ${USER}`);
     await expect(author.getByRole("button", { name: "Assistente AI" })).toHaveCount(0);
-    await expect(author.getByRole("navigation", { name: "Struttura del documento" }).getByText("Fonti")).toHaveCount(0);
+    await expect(author.getByRole("navigation", { name: "Struttura del documento" }).getByText("Nuova lezione")).toHaveCount(0);
     const para = author.getByTestId("doc-preview").locator(".doc-block:not(.doc-heading):has(img)").first();
     await expect(para).toBeVisible({ timeout: 60_000 });
     await para.dblclick();
@@ -358,7 +358,7 @@ test.describe("Passkey", () => {
     await expect(editor.getByTestId("read-only")).toHaveText("Sola lettura");
     await expect(editor.locator("textarea")).toHaveCount(0);
     await expect(editor.getByLabel("Titolo della lezione")).toHaveAttribute("readonly", "");
-    for (const id of ["tool-pen", "tool-text", "undo", "save-state", "add-page", "add-blank-page", "remove-page", "mark-unclear", "ask-page", "generate-open", "share-open"]) {
+    for (const id of ["tool-pen", "tool-text", "undo", "save-state", "add-page", "add-blank-page", "remove-page", "mark-unclear", "ask-page", "share-open"]) {
       await expect(editor.getByTestId(id)).toHaveCount(0);
     }
     await expect(editor.getByTestId("lesson-status").getByRole("switch")).toHaveCount(0);

@@ -11,7 +11,7 @@ downloads and the course settings. **Apri il testo** leads into the text. A **La
 lessons (files and comments), each a click from its lab and its lesson.
 
 The text of a course opens at `/admin/courses/{id}/testo`: the centre is the **draft**, the left rail is the outline
-(chapters and sections, sources, structure actions), the right panel is the **AI assistant**. `?chapter={id}` scrolls to
+(chapters and sections, structure actions, a new lesson), the right panel is the **AI assistant**. `?chapter={id}` scrolls to
 a chapter (and keeps it at the top while the chapters above it are typeset, until the reader scrolls), `?chat=1` opens the assistant, `?ask=…` also puts a question in its box; the old addresses
 (`/admin/editor/{id}`, `…/chapters/{id}`, and the course address with one of those parameters) lead there. The arrow at
 the top left goes back to the course page.
@@ -30,7 +30,7 @@ the top left goes back to the course page.
   anything there, blank lines make new paragraphs, empty removes the block. Ctrl+Enter (or *Salva*) writes it into the
   chapter and shows it typeset; Esc leaves it as it was. If the assistant changed that block meanwhile, the write is
   refused.
-* There is no revision history: edits and imports write straight into the files; the only safety net is **Annulla** on
+* There is no revision history: edits write straight into the files; the only safety net is **Annulla** on
   the assistant's last answers.
 
 ## How a course is stored
@@ -48,12 +48,8 @@ deleting keep `main.tex` in step).
 The panel on the right of a course is an **agent with tools**. Per turn it decides what to look at and what to do:
 
 * **Reads everything in the course**: `course_overview`, `read_file` (any chapter, `main.tex`, `preamble.tex`,
-  figures), `grep`, `find_related` (hybrid retrieval, see [IMPORT.md](IMPORT.md#which-chapter-placement)), the
-  sources (`list_sources`, `read_source`, `view_source_page`: it can *look* at a slide or a photo) and images
-  (`view_image`).
-* **Takes pictures from the slides**: when the import left a figure out (a slide read only as text, or a picture
-  dropped with the logos and decorations), ask for it in the chat (`extract_source_image`); the import's filters stay
-  as they are.
+  figures), `grep`, `find_related` (hybrid retrieval, see [AI-WORKSPACE.md](AI-WORKSPACE.md#the-assistant-chat-sessions-with-tools))
+  and images (`view_image`).
 * **Changes everything**: `edit_file` (exact search/replace), `write_file`, `create_chapter`, `rename_chapter`,
   `move_chapter`, `delete_chapter`, `delete_file`, `rename_file`, the preamble and `main.tex` (its chapter list stays
   managed); and verifies with `check_build` (real compile, errors with file and line, and the lines that run past the

@@ -46,10 +46,6 @@ class EmbeddingSettings(BaseModel):
     benchmark: dict[str, Any] | None = None  # written by the worker
 
 
-class CategorizationSettings(BaseModel):
-    top_k: int = Field(8, ge=1, le=50)
-
-
 class RoleTarget(BaseModel):
     provider_id: int | None = None
     model: str | None = None
@@ -60,28 +56,18 @@ class RoleAssignment(BaseModel):
     fallback: RoleTarget = RoleTarget()
 
 
-ROLES = ("vision", "handwriting", "writing", "classification", "chat")
+ROLES = ("chat",)
 ROLE_LABELS = {
-    "vision": "Reading pages with their picture (vision)",
-    "handwriting": "Handwriting transcription (vision)",
-    "writing": "Reading text pages / fixes",
-    "classification": "Placement",
     "chat": "AI assistant (chat with tools)",
 }
 
 
 class RoleSettings(BaseModel):
-    vision: RoleAssignment = RoleAssignment()
-    handwriting: RoleAssignment = RoleAssignment()
-    writing: RoleAssignment = RoleAssignment()
-    classification: RoleAssignment = RoleAssignment()
     chat: RoleAssignment = RoleAssignment()
 
 
 class AISettings(BaseModel):
     max_output_tokens: int = Field(8000, ge=256, le=128000)
-    chunk_pages: int = Field(10, ge=1, le=100)  # pages per reading unit
-    chunk_chars: int = Field(24000, ge=2000, le=400000)
     request_timeout_s: int = Field(300, ge=10, le=3600)
     max_concurrent_requests: int = Field(4, ge=1, le=16)
     # Model calls (tool rounds) the assistant may use in one turn.
@@ -94,7 +80,6 @@ SECTIONS: dict[str, type[BaseModel]] = {
     "template": TemplateSettings,
     "uploads": UploadSettings,
     "embeddings": EmbeddingSettings,
-    "categorization": CategorizationSettings,
     "roles": RoleSettings,
     "ai": AISettings,
 }

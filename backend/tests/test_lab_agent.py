@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 
 from .test_agent import _events
-from .test_ingest_e2e import setup_fake
+from .conftest import setup_fake
 from .test_labs import new_lab, upload
 
 MAIN_C = "#include <stdio.h>\nint main(void) {\n  return 0;\n}\n"

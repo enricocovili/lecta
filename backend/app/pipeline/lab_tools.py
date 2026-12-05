@@ -23,7 +23,6 @@ from ..models import Chapter, Lab, LabComment, LabFile, Lesson, LessonPage
 from ..services import blobs, projects
 from ..services import labs as lb
 from ..services import lessons as ls
-from . import apply as prop
 from .tooling import MAX_READ_LINES, ToolError, ToolResult
 from .tooling import clip as _clip
 from .tooling import int_arg as _int
@@ -263,6 +262,12 @@ async def read_lesson(ctx: LabContext, args: dict[str, Any]) -> ToolResult:
     return ToolResult(fence(ctx, _clip(md or "(the lesson has no typed notes)"), "lesson notes"), "appunti della lezione")
 
 
+def lesson_section(text: str, lesson_id: int) -> str | None:
+    """The text a lesson has in a chapter (between the «% ==== Lecta: lezione N» markers the import wrote), or None."""
+    m = re.search(rf"^% ==== Lecta: lezione {lesson_id}\b[^\n]*\n(.*?)\n?^% ==== Lecta: fine lezione {lesson_id}[ \t]*$", text, re.S | re.M)
+    return m.group(1).strip("\n") if m else None
+
+
 async def read_chapter(ctx: LabContext, args: dict[str, Any]) -> ToolResult:
     async with SessionLocal() as db:
         lesson = await db.get(Lesson, ctx.lesson_id)
@@ -270,7 +275,7 @@ async def read_chapter(ctx: LabContext, args: dict[str, Any]) -> ToolResult:
         text = await projects.read_text(db, ctx.course_id, chapter.path) if chapter else None
     if chapter is None or text is None:
         return ToolResult("The theory lesson's text is not in a chapter yet.", "nessun capitolo")
-    own = prop.lesson_section(text, ctx.lesson_id)
+    own = lesson_section(text, ctx.lesson_id)
     body, summary = numbered(own or text, _int(args, "start_line"), _int(args, "end_line"))
     label = f"{chapter.path}, " + ("the lesson's section" if own else "whole chapter")
     return ToolResult(fence(ctx, body, label), summary)

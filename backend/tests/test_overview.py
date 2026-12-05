@@ -22,7 +22,7 @@ async def test_course_states(admin, db):
             diagnostics=[{"level": "error", "file": broken["chapters"][1]["path"], "line": 12, "message": "Undefined control sequence."}],
         )
     )
-    db.add(Job(kind="ingest", title="Lezione 6", status="running", progress=0.5, course_id=busy["id"]))
+    db.add(Job(kind="publish", title="Lezione 6", status="running", progress=0.5, course_id=busy["id"]))
     db.add(Job(kind="index.rebuild", title="hidden", status="running", course_id=busy["id"]))
     db.add(Job(kind="publish", title="Pubblicazione", status="succeeded", course_id=ok["id"]))
     await db.commit()
@@ -38,7 +38,6 @@ async def test_course_states(admin, db):
 
     tree = {c["id"]: c for c in (await admin.get("/api/tree")).json()}
     assert tree[broken["id"]]["status"] == "error" and tree[busy["id"]]["status"] == "working"
-    assert "sources" in tree[ok["id"]]
 
     counts = (await admin.get("/api/dashboard/counts")).json()
     assert set(counts) == {"jobs_active"}
@@ -49,7 +48,7 @@ async def test_failed_job_after_build_marks_error(admin, db):
     c = await _course(admin, "Corso Fallito")
     db.add(Build(course_id=c["id"], kind="draft", status="ok", engine="pdflatex"))
     await db.commit()
-    db.add(Job(kind="ingest", title="Import", status="failed", error="boom\ndetails", course_id=c["id"]))
+    db.add(Job(kind="publish", title="Import", status="failed", error="boom\ndetails", course_id=c["id"]))
     await db.commit()
     d = (await admin.get("/api/dashboard")).json()
     st = next(x for x in d["courses"] if x["id"] == c["id"])

@@ -6,7 +6,6 @@ import { courseText } from "../lib/links";
 interface Result {
   files: { course_id: number; course_name: string; path: string; chapter_id: number | null; chapter_title: string | null; snippet: string; line: number | null }[];
   titles: { type: string; id: number; course_id?: number; title: string; course_name?: string }[];
-  sources: { id: number; name: string; kind: string }[];
 }
 
 interface Hit {
@@ -31,7 +30,6 @@ function hits(r: Result): Hit[] {
       meta: `${f.course_name} · ${f.path}${f.line ? `:${f.line}` : ""}`,
     });
   }
-  for (const s of r.sources.slice(0, 3)) out.push({ href: `/admin/sources/${s.id}`, title: s.name, meta: "Sorgente" });
   return out;
 }
 

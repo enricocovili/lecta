@@ -3,8 +3,7 @@
 * read: the owner, admins and viewers; anybody signed in when the course is published;
 * write: the owner (an editor or admin) and admins.
 
-Lessons, labs and what the imports read (sources, their pages and figures) are *private*: being published doesn't
-open them, since only the course's text is published.
+Lessons and labs are *private*: being published doesn't open them, since only the course's text is published.
 
 A job is seen by whoever started it, the owner of its course, admins and viewers; changed (cancelled, retried,
 deleted) by whoever started it, the course's owner and admins.
@@ -28,7 +27,7 @@ from sqlalchemy import ColumnElement, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import ChatMessage, ChatSession, Course, IngestFigure, IngestItem, Job, Lesson, SourceFile, Upload, User
+from ..models import ChatMessage, ChatSession, Course, Job, Lesson, User
 from .auth import UNSAFE, AuthContext, forbidden, has_role, require_content
 
 
@@ -146,18 +145,12 @@ async def job_access(request: Request, ctx: AuthContext = Depends(require_conten
 _COURSE_OF = {
     "course_id": None,
     "lesson_id": lambda v: select(Lesson.course_id).where(Lesson.id == v),
-    "sid": lambda v: select(Upload.target_course_id).join(SourceFile, SourceFile.upload_id == Upload.id).where(SourceFile.id == v),
-    "item_id": lambda v: select(Upload.target_course_id).join(IngestItem, IngestItem.upload_id == Upload.id).where(IngestItem.id == v),
-    "fig_id": lambda v: select(Job.course_id).join(IngestFigure, IngestFigure.job_id == Job.id).where(IngestFigure.id == v),
 }
 
 
 async def private_access(request: Request, ctx: AuthContext = Depends(require_content), db: AsyncSession = Depends(get_db)) -> Access:
-    """Lessons, labs, import material: the course behind the path's lesson, source, item or figure is checked with
-    `private=True`, an import's `{job_id}` as a job. Material whose course was deleted is left to admins and viewers."""
+    """Lessons and labs: the course behind the path's lesson is checked with `private=True`."""
     acc = _access(request, ctx)
-    if "job_id" in request.path_params:
-        await check_job(acc, db, _param(request, "job_id"))
     for name, query in _COURSE_OF.items():
         if name not in request.path_params:
             continue

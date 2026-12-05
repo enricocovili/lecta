@@ -1,22 +1,12 @@
 // The left rail: the outline of the document (chapters and their sections), the structure actions that need
-// no AI (add, rename, reorder, delete), and the sources of the course. Read-only: just the outline (and the sources,
-// for whoever may read them).
+// no AI (add, rename, reorder, delete), and a new lesson of the course. Read-only: just the outline.
 import { useState } from "react";
-import { del, fmtSize, get, patch, post } from "../../lib/api";
+import { del, patch, post } from "../../lib/api";
 import { Icon } from "../icons";
 import { NewLessonButton } from "../lessons/NewLesson";
-import { kindIcon } from "../pagekit";
-import { Confirm, toastError, useApi } from "../ui";
+import { Confirm, toastError } from "../ui";
 import Pop from "./Pop";
 import type { CourseChapter, DraftChapter } from "./types";
-
-interface SourceRow {
-  id: number;
-  name: string;
-  kind: string;
-  size: number;
-  pages: number | null;
-}
 
 function ChapterItem({
   ch,
@@ -155,45 +145,10 @@ function ChapterItem({
   );
 }
 
-function Sources({ courseId, readOnly }: { courseId: number; readOnly: boolean }) {
-  const { data } = useApi(() => get<SourceRow[]>(`/api/courses/${courseId}/sources`).catch(() => [] as SourceRow[]), [courseId]);
-  const [open, setOpen] = useState(false);
-  const rows = data ?? [];
-  return (
-    <div className="rail-block">
-      <button type="button" className="rail-label rail-label-btn" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <Icon name={open ? "chevron-down" : "chevron-right"} />
-        Fonti
-        <span className="rail-count mono">{rows.length}</span>
-      </button>
-      {open && (
-        <ul className="rail-sources">
-          {rows.length === 0 && <li className="rail-none tiny muted">Ancora nessuna fonte collegata.</li>}
-          {rows.map((s) => (
-            <li key={s.id}>
-              <a href={`/admin/sources/${s.id}`} target="_blank" rel="noreferrer" title={`${s.name} · ${fmtSize(s.size)}`}>
-                <Icon name={kindIcon(s.kind)} />
-                <span className="ellipsis">{s.name}</span>
-                {s.pages ? <span className="tiny muted mono">{s.pages}p</span> : null}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!readOnly && (
-        <NewLessonButton courseId={courseId} className="btn sm rail-import">
-          <Icon name="plus" />
-          Nuova lezione
-        </NewLessonButton>
-      )}
-    </div>
-  );
-}
-
 export default function Outline({
   courseId,
   readOnly,
-  sources,
+  lessons,
   chapters,
   preview,
   activeChapterId,
@@ -205,8 +160,8 @@ export default function Outline({
   courseId: number;
   /** the user may only read the course */
   readOnly: boolean;
-  /** the user may see the course's sources (they go with the lessons: not an editor on someone else's course) */
-  sources: boolean;
+  /** the user may see the course's lessons (not an editor on someone else's course) */
+  lessons: boolean;
   chapters: CourseChapter[];
   preview: DraftChapter[] | null;
   activeChapterId: number | null;
@@ -291,7 +246,14 @@ export default function Outline({
             Aggiungi capitolo
           </button>
         )}
-        {sources && <Sources courseId={courseId} readOnly={readOnly} />}
+        {lessons && !readOnly && (
+          <div className="rail-block">
+            <NewLessonButton courseId={courseId} className="btn sm rail-import">
+              <Icon name="plus" />
+              Nuova lezione
+            </NewLessonButton>
+          </div>
+        )}
       </div>
     </nav>
   );
