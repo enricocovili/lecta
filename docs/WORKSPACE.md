@@ -1,72 +1,28 @@
-# The workspace
+# Courses
 
-How a course is worked on and read. The API of the draft and the assistant is in
-[AI-WORKSPACE.md](AI-WORKSPACE.md); lessons and labs in [LESSONS.md](LESSONS.md) and [LABS.md](LABS.md).
+How a course is organised and found. Lessons and labs, where the work happens, are in [LESSONS.md](LESSONS.md) and
+[LABS.md](LABS.md); their assistant's API is in [AI-WORKSPACE.md](AI-WORKSPACE.md).
 
 ## A course
 
-**A course** opens on its page (`/admin/courses/{id}`): its **lessons** (with the «Completata» switch and «Nuova
-lezione»), the **chapters** of its text (one click opens the text at that chapter), the PDF and LaTeX downloads and the course settings. **Apri il testo** leads into the text. A **Laboratori** section lists the labs of its
-lessons (files and comments), each a click from its lab and its lesson.
+A course is a name (with an address, a year, a language and tags) and its lessons. There is no study text any more:
+no chapters, no LaTeX, no draft and no course assistant (DECISIONS 146), and nothing is published (DECISIONS 145).
 
-The text of a course opens at `/admin/courses/{id}/testo`: the centre is the **draft**, the left rail is the outline
-(chapters and sections, structure actions, a new lesson), the right panel is the **AI assistant**. `?chapter={id}` scrolls to
-a chapter (and keeps it at the top while the chapters above it are typeset, until the reader scrolls), `?chat=1` opens the assistant, `?ask=…` also puts a question in its box; the old addresses
-(`/admin/editor/{id}`, `…/chapters/{id}`, and the course address with one of those parameters) lead there. The arrow at
-the top left goes back to the course page.
+**A course** opens on its page (`/admin/courses/{id}`):
 
-* **Draft vs. PDF**: the draft is typeset by the same LaTeX as the PDF, with the course's own preamble, but **block by
-  block** (see [AI-WORKSPACE.md](AI-WORKSPACE.md#draft-typeset-by-latex-blocks-as-svg)); the first view of a course takes
-  a couple of seconds per chapter. The PDF tab compiles the whole document on demand.
-* **Downloads**: *Sorgente LaTeX* and *PDF* (compiled now). Nothing is published: there is no public site
-  (DECISIONS 145).
-* **Writing by hand**: a double click on a block of the draft (or F2 on it) opens its text in place, as LaTeX: write
-  anything there, blank lines make new paragraphs, empty removes the block. Ctrl+Enter (or *Salva*) writes it into the
-  chapter and shows it typeset; Esc leaves it as it was. If the assistant changed that block meanwhile, the write is
-  refused.
-* There is no revision history: edits write straight into the files; the only safety net is **Annulla** on
-  the assistant's last answers.
+* **Lezioni**: its lessons, with the «Completata» switch and «Nuova lezione».
+* **Laboratori**: the labs of its lessons (files and comments), each a click from its lab and its lesson.
+* **Impostazioni della materia** (the gear, for its owner and the admins): name, address, year, language, tags, and
+  deleting the course with its lessons and labs (type its address to confirm).
 
-## How a course is stored
+A reader («Lettore») sees the same page read-only; an author («Autore») sees only their own courses (DECISIONS 125, 145).
+The home page lists the courses with the lesson last written in («Continua: …»).
 
-Each course is one LaTeX project: `main.tex` (layout + a managed `\include` block), `preamble.tex` (generated from the
-global template or the course's override), `chapters/NN-slug.tex`, `images/` and optionally `figures/*.tex` (TikZ
-pictures, just the picture code). It is plain LaTeX, with no macro of Lecta's (DECISIONS 139): images are
-`figure`s with `\includegraphics{images/name.png}` (small, often in a `minipage` beside the text that explains them);
-a drawing is `\input{figures/name}` inside a `figure`; review notes are todonotes' `\todo[inline]{...}`, shown in the
-draft and hidden in published builds (`\PassOptionsToPackage{disable}{todonotes}`). Chapters and positions are managed by the assistant and the outline (adding, renaming, moving and
-deleting keep `main.tex` in step).
+## Search
 
-## The AI assistant
+`/admin/search` (and the box at the top) looks through the courses one may read: course names and lesson titles, and
+the notes typed on the lessons' pages, with the match highlighted in a snippet. `GET /api/search?q=` →
+`{"titles": [{type: "course" | "lesson", …}], "notes": [{course_id, course_name, lesson_id, number, title, page,
+snippet}]}`; in `snippet` the match is between `<<` and `>>`.
 
-The panel on the right of a course is an **agent with tools**. Per turn it decides what to look at and what to do:
-
-* **Reads everything in the course**: `course_overview`, `read_file` (any chapter, `main.tex`, `preamble.tex`,
-  figures), `grep` and images (`view_image`).
-* **Changes everything**: `edit_file` (exact search/replace), `write_file`, `create_chapter`, `rename_chapter`,
-  `move_chapter`, `delete_chapter`, `delete_file`, `rename_file`, the preamble and `main.tex` (its chapter list stays
-  managed); and verifies with `check_build` (real compile, errors with file and line, and the lines that run past the
-  margin). Before it ends an answer, the blocks it wrote are checked in the draft: one that runs past the margin is
-  sent back to it to fix (twice at most), shown as «Controllo dei margini» among its steps.
-* **Applied immediately.** The first write of a turn snapshots the course; the change card under the answer lists the
-  files (+/− lines) and has **Annulla**, which restores the whole turn (refused if those files changed again since:
-  undo the newer ones first).
-* **Pick to ask**: click a block of the draft (Shift+click extends to a range of blocks) and a small menu offers three
-  buttons. *Rimuovi* takes that passage out at once (the assistant also makes small formatting fixes around it, nothing
-  else; mode `edit`). *Spiega* and *Correggi* open the chat with the passage as context and wait for what you want to
-  know (mode `explain`, the answer never touches the document) or what to correct (mode `edit`).
-* **Document feedback**: an earlier review (score, strengths, issues with a *Correggi* button) still shows in the chat,
-  and its score and verdict on the course page; the top bar no longer has a *Revisione AI* button.
-* Turns run in the background (closing the tab doesn't stop them; reopen and the panel reattaches), one per course at a
-  time, up to `agent_max_steps` model rounds (Settings → AI e costi, default 40). Uploaded material and course text
-  reach the model fenced as untrusted data.
-
-The assistant needs a model with tool support: Settings → Models → *Assistente AI* ([DEPLOY.md](DEPLOY.md#ai-providers)).
-
-## Search and export
-
-* **Search** (`/admin/search`): full-text over all course text (per-course text-search configuration, highlighted
-  snippets), plus course/chapter titles and uploaded file names.
-* **Export all** (Settings → Backup & export): a streamed zip of every course's sources (including the preamble in use),
-  and the latest draft PDF, optionally with the uploaded originals. Backups of the whole installation:
-  [DEPLOY.md](DEPLOY.md#backup-and-restore).
+Backups of the whole installation: [DEPLOY.md](DEPLOY.md#backup-and-restore).

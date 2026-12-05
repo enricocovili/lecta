@@ -1,7 +1,6 @@
 // The home page: the user's subjects, each with its state (decision 134).
 import { useEffect, useState } from "react";
 import { get, post } from "../lib/api";
-import { courseText } from "../lib/links";
 import { canCreate, otherOwner, type Role } from "../lib/roles";
 import { Icon } from "./icons";
 import { NewLessonButton } from "./lessons/NewLesson";
@@ -27,7 +26,6 @@ export function NewCourseModal({ onClose, onCreated }: { onClose: () => void; on
   });
   const [language, setLanguage] = useState("it");
   const [tags, setTags] = useState("");
-  const [chapters, setChapters] = useState("");
   const [busy, setBusy] = useState(false);
 
   const create = async () => {
@@ -39,10 +37,6 @@ export function NewCourseModal({ onClose, onCreated }: { onClose: () => void; on
         language,
         tags: tags
           .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean),
-        chapters: chapters
-          .split("\n")
           .map((t) => t.trim())
           .filter(Boolean),
       });
@@ -96,30 +90,13 @@ export function NewCourseModal({ onClose, onCreated }: { onClose: () => void; on
           Tag <span className="hint">separati da virgola</span>
           <input type="text" value={tags} onChange={(e) => setTags(e.target.value)} />
         </label>
-        <label className="field">
-          Capitoli <span className="hint">facoltativo, un titolo per riga</span>
-          <textarea className="prose" rows={4} value={chapters} onChange={(e) => setChapters(e.target.value)} placeholder={"Limiti\nDerivate\nIntegrali"} />
-        </label>
       </div>
     </Modal>
   );
 }
 
-function chapterCount(c: Course, st: CourseState | undefined) {
-  const n = c.chapter_count ?? st?.chapter_count ?? 0;
-  return `${n} ${n === 1 ? "capitolo" : "capitoli"}`;
-}
-
-function metaLine(c: Course, st: CourseState | undefined) {
-  return `${c.academic_year ? `${c.academic_year} · ` : ""}${chapterCount(c, st)} · aggiornata ${fmtUpdated(c.updated_at)}`;
-}
-
-/** Where «Correggi» leads when the latest compile failed: the text at the broken chapter, the assistant asked to fix it. */
-function fixHref(c: Course, st: CourseState | undefined): string | null {
-  if (st?.status !== "error" || st.reason !== "compile" || !c.can_write) return null;
-  const fe = st.last_build?.first_error;
-  const where = fe?.line ? ` alla riga ${fe.line}` : "";
-  return courseText(c.id, { chapter: fe?.chapter_id, ask: `L'ultima compilazione è fallita${where}${fe?.message ? `: ${fe.message}` : ""}. Puoi correggere?` });
+function metaLine(c: Course) {
+  return `${c.academic_year ? `${c.academic_year} · ` : ""}aggiornata ${fmtUpdated(c.updated_at)}`;
 }
 
 /** «Continua: <title>» into the lesson last written in (decision 136), on the card and under the row of the list. */
@@ -138,25 +115,17 @@ function ContinueLink({ c }: { c: Course }) {
 
 function CourseCard({ c, st, owner }: { c: Course; st: CourseState | undefined; owner: string | null }) {
   const state = courseStateText(st);
-  const fix = fixHref(c, st);
   return (
     <div className="card pg-course-card">
       <div className="row between pg-nw">
-        <CoursePill status={st?.ai_running ? "working" : st?.status} />
+        <CoursePill status={st?.status} />
       </div>
       <a className="card-link pg-course-name" href={`/admin/courses/${c.id}`}>
         {c.name}
       </a>
       <div className="pg-course-meta">
         {owner && <span data-testid="course-owner">di {owner} · </span>}
-        {state ? (
-          <>
-            <span className={state.tone === "danger" ? "text-danger" : ""}>{state.text}</span>
-            <span> · {chapterCount(c, st)}</span>
-          </>
-        ) : (
-          metaLine(c, st)
-        )}
+        {state ? <span className={state.tone === "danger" ? "text-danger" : ""}>{state.text}</span> : metaLine(c)}
       </div>
       <ContinueLink c={c} />
       {c.tags.length > 0 && (
@@ -169,18 +138,9 @@ function CourseCard({ c, st, owner }: { c: Course; st: CourseState | undefined; 
         </div>
       )}
       <div className="row pg-course-actions">
-        {fix && (
-          <a className="btn primary" href={fix}>
-            Correggi
-          </a>
-        )}
         <a className="btn" href={`/admin/courses/${c.id}`}>
           <Icon name="sparkles" />
           Apri
-        </a>
-        <a className="btn" href={`/api/courses/${c.id}/pdf`} target="_blank" rel="noreferrer">
-          <Icon name="download" />
-          PDF
         </a>
       </div>
     </div>
@@ -190,8 +150,8 @@ function CourseCard({ c, st, owner }: { c: Course; st: CourseState | undefined; 
 export default function CoursesBrowser({ role, userId }: { role?: Role; userId?: number }) {
   const { data, error, loading, reload } = useApi(() => get<Course[]>("/api/courses"));
   const states = useCourseStates();
-  // While something runs (an import, a compile, the assistant) the cards follow it.
-  const busy = (states.data ?? []).some((s) => s.status === "working" || s.ai_running);
+  // While something runs the cards follow it.
+  const busy = (states.data ?? []).some((s) => s.status === "working");
   usePoll(states.reload, busy ? 4000 : 20000);
   const [saved, setView] = useLocalStorage<"grid" | "list">("lecta.courses.view", "grid");
   // The page is rendered on the server with the default view: the saved one is shown once hydrated, or React would
@@ -266,13 +226,13 @@ export default function CoursesBrowser({ role, userId }: { role?: Role; userId?:
               return (
                 <div key={c.id} className="pg-course-item">
                   <a className="pg-course-row" href={`/admin/courses/${c.id}`}>
-                    <Dot tone={COURSE_TONE[st?.ai_running ? "working" : (st?.status ?? "ok")] ?? ""} />
+                    <Dot tone={COURSE_TONE[st?.status ?? "ok"] ?? ""} />
                     <div className="grow">
                       <div className="pg-row-title">{c.name}</div>
                       <div className="pg-row-sub">
                         {otherOwner(c, userId) && <span data-testid="course-owner">di {otherOwner(c, userId)} · </span>}
                         {state ? <span className={state.tone === "danger" ? "text-danger" : ""}>{state.text} · </span> : null}
-                        {metaLine(c, st)}
+                        {metaLine(c)}
                       </div>
                     </div>
                     <Icon name="chevron-right" className="faint" />

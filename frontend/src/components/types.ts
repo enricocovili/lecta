@@ -1,13 +1,3 @@
-export interface Chapter {
-  id: number;
-  course_id: number;
-  position: number;
-  slug: string;
-  title: string;
-  path: string;
-  updated_at: string;
-}
-
 export interface Course {
   id: number;
   name: string;
@@ -16,21 +6,15 @@ export interface Course {
   language: string;
   tags: string[];
   description: string | null;
-  engine: string | null;
-  has_preamble_override: boolean;
-  guidelines?: string;
-  preamble_override?: string | null;
   created_at: string;
   updated_at: string;
   owner_id?: number | null;
   /** The owner's username. */
   owner?: string | null;
-  /** The user may change it: otherwise the course and its draft are read-only. */
+  /** The user may change it: otherwise the course and its lessons are read-only. */
   can_write?: boolean;
-  chapter_count?: number;
   /** The lesson last written in (`/api/courses`), when the user may see the course's lessons. */
   last_lesson?: { number: number; title: string; status: string } | null;
-  chapters?: Chapter[];
 }
 
 export interface Job {
@@ -71,7 +55,6 @@ export interface TreeCourse {
   id: number;
   name: string;
   slug: string;
-  chapters: { id: number; title: string; path: string; position: number }[];
   /** ok | working | error */
   status?: string;
   owner_id?: number | null;

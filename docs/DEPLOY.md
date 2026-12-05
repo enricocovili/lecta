@@ -23,7 +23,7 @@ publishes a host port, and nothing else is attached to `webnet`. The services an
    `docker compose logs backend | grep "setup code"`
    (or `docker compose exec backend cat /data/secrets/setup-code`).
 2. Open the site: you are redirected to `/setup`. Enter the code, then choose the admin username and password.
-3. Everything else (providers, prompts, LaTeX template, limits, …) is set from **Settings** in the browser.
+3. Everything else (providers, models, prompts, limits, …) is set from **Settings** in the browser.
 4. Further accounts come from invite links: Settings → **Utenti** → *Nuovo invito* (role and an optional note) gives a
    link shown once, valid seven days; whoever opens it picks a username and a password, and may add a passkey. The same section changes
    roles, disables, signs out and deletes users.
@@ -57,7 +57,6 @@ variables (defaults in parentheses) exist only for unusual setups:
 | `LECTA_COOKIE_SECURE` (`auto`) | backend | `auto` = Secure cookie when `X-Forwarded-Proto: https`; `always` / `never` |
 | `LECTA_DATABASE_URL` | backend, worker | override the DB URL (default: `db` host + generated password) |
 | `LECTA_WORKER_CONCURRENCY` (`4`) | worker | jobs running at once (CPU-bound work is capped at 2 regardless) |
-| `LECTA_LATEX_CONCURRENCY` (`2`), `LECTA_LATEX_MEM_MB` (`2048`) | latex | parallel compiles, memory limit per TeX run |
 | `LECTA_BACKEND_URL` (`http://backend:8000`) | frontend | where the proxy sends `/api` |
 | `LECTA_LOG_LEVEL` (`INFO`) | backend, worker | log level |
 
@@ -69,8 +68,7 @@ scripts/restore.sh backups/lecta-….tar.gz
 ```
 
 The backup contains a `pg_dump` of the database and the `app-data` (blobs, uploads, audit copies) and
-`secrets` volumes. `secrets` holds the key that decrypts your provider API keys, so keep the archive safe. Build
-directories (`latex-work`) and the socket volume are not needed; they're recreated automatically. `restore.sh` stops the
+`secrets` volumes. `secrets` holds the key that decrypts your provider API keys, so keep the archive safe. `restore.sh` stops the
 stack, restores the volumes and the database (resetting the DB password to the restored secret), and starts everything
 again. Set `PROJECT=<compose project>` if you don't use the default `lecta`. The same thing by hand:
 

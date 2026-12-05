@@ -27,21 +27,10 @@ export async function login(page: Page) {
   await page.waitForURL("**/admin");
 }
 
-/** Open a course from the home page (the subjects), then its text: the workspace with the draft of the document. */
+/** Open a course from the home page (the subjects): its page, with its lessons and labs. */
 export async function openCourse(page: Page, name: string | RegExp) {
   await page.goto("/admin");
   await page.getByRole("link", { name }).first().click();
   await page.waitForURL(/\/admin\/courses\/\d+$/);
-  await page.getByTestId("course-overview").getByRole("link", { name: "Apri il testo" }).first().click();
-  await page.waitForURL(/\/admin\/courses\/\d+\/testo$/);
-  await expect(page.getByTestId("doc-preview")).toBeVisible();
-}
-
-/** Pick a block of the draft (a paragraph or an environment typeset by LaTeX): the floating toolbar appears next to it. */
-export async function pickBlock(page: Page, index = 0) {
-  const block = page.getByTestId("doc-preview").locator(".doc-block:not(.doc-heading):has(img)").nth(index);
-  await block.scrollIntoViewIfNeeded();
-  await block.click();
-  await expect(page.getByTestId("selection-toolbar")).toBeVisible();
-  return block;
+  await expect(page.getByTestId("course-overview")).toBeVisible();
 }

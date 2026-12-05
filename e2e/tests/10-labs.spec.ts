@@ -37,7 +37,7 @@ async function newLesson(page: Page, course: string, title: string): Promise<str
   await page.goto("/admin/courses?new=1");
   await page.getByLabel("Nome").fill(course);
   await page.getByRole("button", { name: "Crea materia" }).click();
-  await page.waitForURL(/\/admin\/courses\/\d+(\/testo)?$/);
+  await page.waitForURL(/\/admin\/courses\/\d+$/);
   const courseId = /\/admin\/courses\/(\d+)/.exec(page.url())![1];
   await page.goto(`/admin/courses/${courseId}`);
   await page.getByTestId("new-lesson").click();

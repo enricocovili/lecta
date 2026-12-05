@@ -15,7 +15,7 @@ export interface LabFile {
 
 export interface LabData {
   id: number;
-  lesson: { id: number; number: number; title: string; course_id: number; course_name: string; chapter: { id: number; title: string } | null };
+  lesson: { id: number; number: number; title: string; course_id: number; course_name: string };
   notes: string;
   notes_version: number;
   files: LabFile[];

@@ -5,7 +5,6 @@
 #                             - every service healthy
 #                             - no service publishes a port
 #                             - only lecta-frontend is attached to webnet
-#                             - the compile container has no network
 #                             - anonymous HTTP through lecta-frontend:4321 on webnet
 #   scripts/smoke.sh --full   additionally starts an isolated copy of the stack
 #                             (project lecta-smoke, own volumes, own test network),
@@ -44,9 +43,6 @@ for id in $ids; do
   else
     [[ " $nets " != *" webnet "* ]] || fail "$service must not be on webnet ($nets)"
   fi
-  if [[ "$service" == "latex" ]]; then
-    [[ "$mode" == "none" ]] || fail "latex must have network_mode none (got $mode)"
-  fi
   ok "$service ($name): healthy, no published ports, networks: ${nets:-$mode}"
 done
 # Nothing else from this project on webnet.
@@ -60,7 +56,7 @@ echo "== anonymous HTTP via webnet (lecta-frontend:4321)"
 c() { docker run --rm --network webnet "$CURL_IMAGE" -s -o /dev/null -w '%{http_code}' "$@"; }
 [[ $(c http://lecta-frontend:4321/healthz) == 200 ]] || fail "/healthz"
 [[ $(c http://lecta-frontend:4321/api/health) == 200 ]] || fail "/api/health via proxy"
-[[ $(c http://lecta-frontend:4321/api/public/courses) == 200 ]] || fail "/api/public/courses"
+[[ $(c http://lecta-frontend:4321/api/public/site) == 200 ]] || fail "/api/public/site"
 code=$(c http://lecta-frontend:4321/)
 [[ "$code" == 200 || "$code" == 302 ]] || fail "/ -> $code"
 for p in /api/courses /api/jobs /api/settings /api/dashboard /admin /admin/courses /api/diag/sse; do

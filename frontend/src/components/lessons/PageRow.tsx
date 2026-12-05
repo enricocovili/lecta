@@ -1,7 +1,7 @@
 // One page of the lesson: the slide with the drawing over it, and the Markdown notes next to it (or below).
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Icon } from "../icons";
-import { Markdown } from "../workspace/Markdown";
+import { Markdown } from "../assistant/Markdown";
 import { bringIntoView, noteMarks, SlideMarks, useRenderedMarks, type PageFind } from "./FindBar";
 import { zooming } from "./gestures";
 import InkLayer from "./InkLayer";

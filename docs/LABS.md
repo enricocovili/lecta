@@ -2,8 +2,7 @@
 
 A lesson can have a **laboratory** (`labs`, one per lesson, deleted with it): the files the lecturer explains in the lab
 (sources of any language, notebooks, PDFs, pictures), read in Lecta and commented while the lecture goes on. The lab is a
-section of its lesson, not of the course text: the files and the comments stay out of the chapters (DECISIONS 103, 143). Its
-chapter, when one is needed, is the lesson's (`lessons.chapter_id`).
+section of its lesson (DECISIONS 103).
 
 ## Files
 
@@ -112,7 +111,7 @@ The turn is the shared one (`turns.drive`), prepared by `pipeline/lab_agent.py` 
 
 | reads | writes (not in «explain» mode) |
 |-------|--------------------------------|
-| `lab_overview`, `read_lab_file` (text with line numbers, notebooks as cells with their saved outputs, PDFs as text by page, pictures as images), `grep_lab`, `read_comments`, `read_lab_notes`, `read_lesson` (the theory lesson's typed notes), `read_chapter` (the lesson's section of its chapter) | `edit_lab_file` (exact search/replace), `write_lab_file` (a new text file or a rewrite), `add_comment` (lines, cell, page or whole file: **only when the user asks** to comment) |
+| `lab_overview`, `read_lab_file` (text with line numbers, notebooks as cells with their saved outputs, PDFs as text by page, pictures as images), `grep_lab`, `read_comments`, `read_lab_notes`, `read_lesson` (the theory lesson's typed notes) | `edit_lab_file` (exact search/replace), `write_lab_file` (a new text file or a rewrite), `add_comment` (lines, cell, page or whole file: **only when the user asks** to comment) |
 
 Nothing is ever executed: the prompt says so and there is no tool for it. Edits move the comments with their lines. Changes
 are applied at once; the first write of a turn snapshots the lab (each file's version and text, stored in the blob store, and
@@ -125,7 +124,7 @@ added, and moves the comments back; it is refused (409) when a file it changed h
 A lab is shared with its **lesson's links** (`docs/LESSONS.md`, «Condividi»): the shared lesson has «Laboratorio» when it has
 one, and the lab opens at `/s/<token>/lab` («Lezione teorica» leads back). A **read** link sees files, comments and notes;
 a **write** link also comments, writes the notes and edits text files. Uploading, renaming and deleting files, and the
-assistant, are the owner's only. What a link shows hides the owner's side (ids of the lab, lesson and course, the chapter).
+assistant, are the owner's only. What a link shows hides the owner's side (ids of the lab, lesson and course).
 While the lesson has links, every page of the lab (the owner's too) brings in what the others saved every few seconds
 (5 s read, 6 s write, 8 s owner): comments, notes and the versions of the files; what is being written on a page stays, a
 file changed by someone else is read again unless it has unsaved edits here (saving them then meets the conflict). Revoking
@@ -137,7 +136,7 @@ The routes hang off the lesson, so a share link of the lesson reaches the same l
 
 | call | |
 |------|-|
-| `GET /api/lessons/{id}/lab` · `GET /api/courses/{course_id}/lessons/{n}/lab` | the lab: `notes`, `notes_version`, `lesson` (id, number, title, course, chapter), `files` (no content) and `comments` · 404 when the lesson has none |
+| `GET /api/lessons/{id}/lab` · `GET /api/courses/{course_id}/lessons/{n}/lab` | the lab: `notes`, `notes_version`, `lesson` (id, number, title, course), `files` (no content) and `comments` · 404 when the lesson has none |
 | `POST /api/lessons/{id}/lab` | makes the lab if the lesson has none, else returns it |
 | `DELETE /api/lessons/{id}/lab` | the lab and its files |
 | `PUT /api/lessons/{id}/lab/notes` `{notes}` | the lab's free notes (replace) → `{version}` |
@@ -149,9 +148,9 @@ The routes hang off the lesson, so a share link of the lesson reaches the same l
 | `PUT /api/lessons/{id}/lab/comments/{uuid}` `{file_id, anchor, body}` | create or replace a comment → the comment with its `version`; another file or lab's comment is 404 |
 | `DELETE /api/lessons/{id}/lab/comments/{uuid}` | remove it (already gone is fine) |
 
-The assistant uses the chat API (`docs/AI-WORKSPACE.md`): `POST /api/chat/sessions {course_id, lab_id}`,
+The assistant uses the chat API ([AI-WORKSPACE.md](AI-WORKSPACE.md)): `POST /api/chat/sessions {course_id, lab_id}`,
 `GET /api/chat/sessions?course_id=&lab_id=`, and messages with `scope: {file_id, selection: {from_line, to_line, text}, mode}`
-(`ask` | `edit` | `explain`; no `review`).
+(`ask` | `edit` | `explain`).
 
 Through a link the same calls live under `/api/public/lesson/{token}/lab…`: `GET lab` (with `mode`), `GET files/{fid}`,
 `GET files/{fid}/raw`, and for write links only `PUT files/{fid}/content`, `PUT notes`, `PUT`/`DELETE comments/{uuid}`

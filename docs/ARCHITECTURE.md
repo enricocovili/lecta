@@ -15,17 +15,12 @@ reasoning behind every change since.
        ┌──────────────────┐        ┌──────────────────┐
        │     backend      │───────►│        db        │  Postgres + pgvector
        │     FastAPI      │   ┌───►│                  │  network: internal
-       └───┬─────────┬────┘   │    └──────────────────┘
-           │         │        │
-  egress ◄─┘         │   ┌────┴─────────────┐
-  (AI providers)     │   │      worker      │─► egress (AI providers)
-                     │   │       jobs       │
-                     │   └────────┬─────────┘
-                     │ unix socket│ (latex-sock volume)
-                     ▼            ▼
-                ┌──────────────────────┐
-                │        latex         │  TeX Live, network_mode: none
-                └──────────────────────┘
+       └───┬──────────────┘   │    └──────────────────┘
+           │                  │
+  egress ◄─┘             ┌────┴─────────────┐
+  (AI providers)         │      worker      │─► egress (AI providers)
+                         │       jobs       │
+                         └──────────────────┘
 ```
 
 ## Services
@@ -35,7 +30,6 @@ reasoning behind every change since.
 | `lecta-frontend` | Node server: Astro SSR + React islands, streaming `/api` proxy (HTTP, SSE, WebSocket, large uploads) | internal, webnet |
 | `backend`          | FastAPI: auth, API, chat streaming | internal, egress |
 | `worker`           | Postgres-backed job queue | internal, egress |
-| `latex`            | TeX Live compile service over a unix socket | **none** |
 | `db`               | PostgreSQL 17 + pgvector | internal |
 
 `internal` has no internet access. `egress` is used only by backend and worker to reach the AI providers you configure
@@ -57,8 +51,8 @@ reasoning behind every change since.
   a conversation with the assistant to its author (admins see all), and asking it needs the right to change the course. Search
   and the home page only look in the courses the user may read. `tests/test_ownership.py` calls every route under a course as another
   editor. The course JSON (`/api/courses`, `/api/tree`, the home page's courses) carries `owner` and `can_write`: the
-  UI shows others' courses as «di <owner>» and, when `can_write` is false, the course page and its text read-only (no
-  assistant, writing in place, structure, settings, compile or new lessons).
+  UI shows others' courses as «di <owner>» and, when `can_write` is false, the course page read-only (no settings
+  or new lessons).
   Lessons (`/api/lessons`, `/api/lessons/{id}`) carry `can_write` too: a viewer opens them read-only, like a share
   link's read mode (no tools, notes, pages, assistant, nor any unsafe request), and share links are
   offered only to admins.
@@ -80,18 +74,10 @@ reasoning behind every change since.
   author or admin, in the same step); the last active admin
   can't be demoted, disabled or deleted (checked under an advisory lock). `DECISIONS.md` has the details.
 * **Model input and output**: uploaded content (including file and folder names) is wrapped in per-request random
-  fences and prompts instruct models to treat it as data; model LaTeX is sanitised (no `\input`, `\write18`, preamble
-  commands…) and compiled in the sandbox.
+  fences and prompts instruct models to treat it as data; the assistant's tools reach only the lesson or lab it was
+  asked about.
 * **Privacy hygiene**: telemetry disabled (Astro, Hugging Face); no external CDNs or web fonts (system font stack,
   pdf.js worker self-hosted); `e2e/tests/06-mobile-privacy.spec.ts` fails if a page loads anything from another origin.
-
-## LaTeX sandbox
-
-The compile container has no network, runs as an unprivileged user with a read-only root filesystem and all
-capabilities dropped, and mounts only the build volume (no secrets, no uploads). Each run has shell escape disabled,
-`openin_any=p` / `openout_any=p` (no absolute paths, no `..`, no dot files), latexmk with `-norc` and a fixed rc file (a
-project can't ship a `latexmkrc`), a fresh temporary HOME/TEXMFVAR, rlimits (CPU, memory, file size) and a wall-clock
-timeout that kills the process group. `tests/test_latex.py` checks the escapes.
 
 ## Jobs
 
@@ -100,6 +86,5 @@ and logs, and can be cancelled or retried. Steps are memoised, so a retry resume
 
 ## Weak-CPU design (i5-6500T)
 
-No local LLM/vision/OCR models; CPU-bound work in the worker is capped at 2 concurrent tasks and the worker runs niced;
-the compile service runs editor compiles before background ones and niced background builds, with at most 2 compiles
-at once; a lesson's pages are rendered only when the assistant looks at them.
+No local LLM/vision/OCR models; CPU-bound work in the worker is capped at 2 concurrent tasks and the worker runs
+niced; a lesson's pages are rendered only when the assistant looks at them.

@@ -143,3 +143,36 @@ def test_publishing_goes_and_comes_back_off(scratch_db):  # noqa: F811
     command.downgrade(AlembicConfig(ALEMBIC_INI), "0037")
     assert dict(run(dsn, "SELECT published, current_publication_id FROM courses")[0]) == {"published": False, "current_publication_id": None}
     upgrade_to("head")
+
+
+def test_the_study_text_goes_and_the_lessons_stay(scratch_db):  # noqa: F811
+    dsn, upgrade_to = scratch_db
+    tables = "SELECT count(*) AS n FROM information_schema.tables WHERE table_name IN ('chapters', 'project_files', 'builds')"
+    upgrade_to("0038")
+    (user,) = run(dsn, "INSERT INTO users (username, role) VALUES ('me', 'admin') RETURNING id")
+    (course,) = run(dsn, "INSERT INTO courses (name, slug, owner_id, guidelines, preamble_override) VALUES ('Segnali', 'segnali', $1, 'brevi', 'x') RETURNING id",
+                    user["id"])
+    (ch,) = run(dsn, "INSERT INTO chapters (course_id, position, slug, title, path) VALUES ($1, 1, 'uno', 'Uno', 'chapters/01-uno.tex') RETURNING id",
+                course["id"])
+    run(dsn, "INSERT INTO project_files (course_id, path, blob, size, is_text) VALUES ($1, 'main.tex', 'b', 1, true)", course["id"])
+    run(dsn, "INSERT INTO builds (course_id, kind, status, engine, seconds, log) VALUES ($1, 'draft', 'ok', 'pdflatex', 1, '')", course["id"])
+    (lesson,) = run(dsn, "INSERT INTO lessons (course_id, number, title, chapter_id) VALUES ($1, 1, 'Uno', $2) RETURNING id", course["id"], ch["id"])
+    (text_chat,) = run(dsn, "INSERT INTO chat_sessions (course_id, user_id, chapter_id, title) VALUES ($1, $2, $3, 'x') RETURNING id",
+                       course["id"], user["id"], ch["id"])
+    (lesson_chat,) = run(dsn, "INSERT INTO chat_sessions (course_id, user_id, lesson_id, title) VALUES ($1, $2, $3, 'x') RETURNING id",
+                         course["id"], user["id"], lesson["id"])
+    run(dsn, """INSERT INTO chat_messages (session_id, role, content, status, tokens_in, tokens_out, cost_usd, review)
+        VALUES ($1, 'assistant', 'ok', 'done', 0, 0, 0, '{"score": 7}')""", text_chat["id"])
+    run(dsn, """INSERT INTO settings (key, value) VALUES ('latex', '{"engine": "xelatex"}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value""")
+    upgrade_to("0039")
+    assert run(dsn, tables)[0]["n"] == 0
+    assert [r["id"] for r in run(dsn, "SELECT id FROM chat_sessions")] == [lesson_chat["id"]]
+    assert run(dsn, "SELECT count(*) AS n FROM chat_messages")[0]["n"] == 0
+    assert [r["title"] for r in run(dsn, "SELECT title FROM lessons")] == ["Uno"]
+    assert run(dsn, "SELECT count(*) AS n FROM settings WHERE key IN ('latex', 'template')")[0]["n"] == 0
+    command.downgrade(AlembicConfig(ALEMBIC_INI), "0038")
+    assert run(dsn, tables)[0]["n"] == 3
+    assert dict(run(dsn, "SELECT guidelines, engine FROM courses")[0]) == {"guidelines": None, "engine": None}
+    assert dict(run(dsn, "SELECT chapter_id FROM lessons")[0]) == {"chapter_id": None}
+    upgrade_to("head")
+    assert run(dsn, tables)[0]["n"] == 0

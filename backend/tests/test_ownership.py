@@ -16,11 +16,11 @@ from .test_boundary import PARAM_RE
 
 # Path parameters that lead to a course (filled with the material's ids; any other parameter is 1). `sid` is, under
 # /api/chat/, a conversation.
-COURSE_PARAMS = {"course_id", "chapter_id", "lesson_id", "number", "sid", "job_id", "rid"}
+COURSE_PARAMS = {"course_id", "lesson_id", "number", "sid", "job_id", "rid"}
 
 
 async def _course(client) -> dict:  # noqa: ANN001
-    r = await client.post("/api/courses", json={"name": f"Corso {uuid.uuid4().hex[:6]}", "chapters": ["Uno"]})
+    r = await client.post("/api/courses", json={"name": f"Corso {uuid.uuid4().hex[:6]}"})
     assert r.status_code == 201, r.text
     return r.json()
 
@@ -37,7 +37,7 @@ async def _material(client) -> dict:  # noqa: ANN001
         db.add(job)
         await db.commit()
         ids = {"job_id": job.id}
-    r = await client.post("/api/chat/sessions", json={"course_id": course["id"]})
+    r = await client.post("/api/chat/sessions", json={"course_id": course["id"], "lesson_id": lesson["id"]})
     assert r.status_code == 201, r.text
     chat = r.json()
     async with SessionLocal() as db:
@@ -45,7 +45,7 @@ async def _material(client) -> dict:  # noqa: ANN001
         db.add(reply)
         await db.commit()
         ids |= {"chat_sid": chat["id"], "rid": reply.id}
-    return {"course": course, "course_id": course["id"], "chapter_id": course["chapters"][0]["id"],
+    return {"course": course, "course_id": course["id"],
             "lesson_id": lesson["id"], "number": lesson["number"], **ids}
 
 
@@ -83,7 +83,7 @@ async def test_another_editor_does_not_see_the_course(editor, other_editor):
 async def test_a_viewer_reads_every_course_and_changes_none(editor, viewer):
     course = await _course(editor)
     assert any(c["id"] == course["id"] and not c["can_write"] for c in (await viewer.get("/api/courses")).json())
-    assert (await viewer.get(f"/api/courses/{course['id']}/chapters/{course['chapters'][0]['id']}/draft")).status_code == 200
+    assert (await viewer.get(f"/api/courses/{course['id']}")).status_code == 200
     assert (await viewer.patch(f"/api/courses/{course['id']}", json={"description": "no"})).status_code == 403
 
 
@@ -120,29 +120,21 @@ async def test_lessons_and_labs_are_their_course_owners(editor, other_editor, vi
     assert r.status_code == 404
 
 
-async def _write(client, course: dict, text: str) -> None:  # noqa: ANN001
-    path = course["chapters"][0]["path"]
-    r = await client.put(f"/api/courses/{course['id']}/files/content", json={"path": path, "content": text})
-    assert r.status_code == 200, r.text
-
-
-async def test_lists_search_and_export_show_only_what_one_may_read(editor, other_editor, viewer, admin):
+async def test_lists_and_search_show_only_what_one_may_read(editor, other_editor, viewer, admin):
     word = "zx" + uuid.uuid4().hex[:8]
     ids = await _material(editor)
     course = ids["course"]
-    await _write(editor, course, f"\\section{{Prova}}\n{word} compare solo qui.\n")
-    slug = course["slug"]
+    page = (await editor.get(f"/api/lessons/{ids['lesson_id']}")).json()["pages"][0]
+    assert (await editor.put(f"/api/lessons/{ids['lesson_id']}/pages/{page['id']}", json={"notes": f"{word} compare solo qui."})).status_code == 200
 
     def found(res) -> bool:  # noqa: ANN001
-        return any(f["course_id"] == course["id"] for f in res.json()["files"])
+        return any(n["course_id"] == course["id"] for n in res.json()["notes"])
 
     for client, sees in ((editor, True), (viewer, True), (admin, True), (other_editor, False)):
         assert found(await client.get(f"/api/search?q={word}")) is sees
         assert any(j["id"] == ids["job_id"] for j in (await client.get("/api/jobs")).json()) is sees
         home = (await client.get("/api/dashboard")).json()
         assert any(c["id"] == course["id"] for c in home["courses"]) is sees
-        export = await client.get("/api/export")
-        assert (f"{slug}/".encode() in export.content) is sees
     # Bulk deleting the finished jobs deletes only one's own.
     r = await other_editor.post("/api/jobs/delete", json={"status": "succeeded"})
     assert ids["job_id"] not in r.json()["deleted"]
@@ -168,17 +160,19 @@ async def test_a_job_belongs_to_whoever_started_it(editor, other_editor, admin):
 
 async def test_a_conversation_is_its_authors(editor, other_editor, viewer, admin):
     ids = await _material(editor)
-    course, sid = ids["course_id"], ids["chat_sid"]
-    mine = (await editor.get(f"/api/chat/sessions?course_id={course}")).json()
+    course, lesson, sid = ids["course_id"], ids["lesson_id"], ids["chat_sid"]
+    q = f"/api/chat/sessions?course_id={course}&lesson_id={lesson}"
+    mine = (await editor.get(q)).json()
     assert [s["id"] for s in mine] == [sid] and mine[0]["author"] == "editor"
-    assert (await other_editor.get(f"/api/chat/sessions?course_id={course}")).json() == []
+    assert (await other_editor.get(q)).json() == []
     assert (await other_editor.get(f"/api/chat/sessions/{sid}")).status_code == 404
     # Admins see everybody's, with the author.
-    assert any(s["id"] == sid and s["author"] == "editor" for s in (await admin.get(f"/api/chat/sessions?course_id={course}")).json())
+    assert any(s["id"] == sid and s["author"] == "editor" for s in (await admin.get(q)).json())
     assert (await admin.get(f"/api/chat/sessions/{sid}")).json()["author"] == "editor"
     # The assistant only works for whoever may change the course.
-    assert (await viewer.post("/api/chat/sessions", json={"course_id": course})).status_code == 403
-    assert (await other_editor.post("/api/chat/sessions", json={"course_id": course})).status_code == 404
+    body = {"course_id": course, "lesson_id": lesson}
+    assert (await viewer.post("/api/chat/sessions", json=body)).status_code == 403
+    assert (await other_editor.post("/api/chat/sessions", json=body)).status_code == 404
 
 
 async def test_ai_calls_and_costs_are_split_by_user(editor, admin):

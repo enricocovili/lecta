@@ -17,7 +17,6 @@ from ..egress.schemas import ToolSpec
 from ..models import Lesson, LessonPage
 from ..services import blobs
 from ..services import lessons as ls
-from . import lab_tools
 from .tooling import ToolError, ToolResult
 from .tooling import clip as _clip
 from .tooling import int_arg as _int
@@ -49,16 +48,12 @@ SPECS: list[ToolSpec] = [
     ToolSpec(name="view_page", description="Look at a page of the lesson as a picture, with the student's handwriting and highlights on it. "
                                            "`page` is the page's number in the outline ([p. N]). The pictures of the pages near the one asked about are already in the question.",
              parameters=_obj({"page": _I}, ["page"])),
-    ToolSpec(name="read_chapter", description="The study text (LaTeX) written from this lesson, in the course's chapter: the lesson's own section when it has one. "
-                                              "Use start_line/end_line for long chapters.",
-             parameters=_obj({"start_line": _I, "end_line": _I})),
 ]
 
 
 def label_for(name: str, args: dict[str, Any]) -> str:
     return {
         "view_page": f"Guarda la pagina {args.get('page')}",
-        "read_chapter": "Legge il capitolo della lezione",
     }.get(name, name)
 
 
@@ -136,11 +131,7 @@ async def view_page(ctx: LessonContext, args: dict[str, Any]) -> ToolResult:
     return ToolResult(f"Here is {tag(pages, n - 1)} (picture attached).", summary=ls.page_label(pages, n - 1), images=[img])
 
 
-async def read_chapter(ctx: LessonContext, args: dict[str, Any]) -> ToolResult:
-    return await lab_tools.read_chapter(ctx, args)  # type: ignore[arg-type]  # it needs lesson_id, course_id and nonce
-
-
-_TOOLS = {"view_page": view_page, "read_chapter": read_chapter}
+_TOOLS = {"view_page": view_page}
 
 
 async def run_tool(ctx: LessonContext, name: str, args: dict[str, Any]) -> ToolResult:

@@ -155,10 +155,7 @@
 .set-body > .card.stack {
   padding: 1.35rem 1.5rem;
 }
-.set-code {
-  min-height: 320px;
-  background: var(--bg);
-}
+
 .set-details > summary {
   cursor: pointer;
   color: var(--fg-muted);

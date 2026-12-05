@@ -277,7 +277,7 @@ async def test_the_lab_is_shared_with_the_lesson_links(admin, anon):
 
     # A read link sees the lab, without the owner's ids, and can't write.
     lab = (await anon.get(f"/api/public/lesson/{read}/lab")).json()
-    assert lab["mode"] == "read" and lab["id"] == 0 and lab["lesson"]["id"] == 0 and lab["lesson"]["chapter"] is None
+    assert lab["mode"] == "read" and lab["id"] == 0 and lab["lesson"]["id"] == 0 and "chapter" not in lab["lesson"]
     assert [x["path"] for x in lab["files"]] == ["main.c"]
     assert (await anon.get(f"/api/public/lesson/{read}/lab/files/{f['id']}")).json()["content"] == "int a;\nint b;\n"
     assert (await anon.get(f"/api/public/lesson/{read}/lab/files/{f['id']}/raw")).headers["content-disposition"].startswith("attachment;")

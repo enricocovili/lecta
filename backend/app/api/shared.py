@@ -109,13 +109,13 @@ async def shared_delete(token: str, page_id: int, db: AsyncSession = Depends(get
 
 @router.get("/lab")
 async def shared_lab(token: str, response: Response, db: AsyncSession = Depends(get_db)) -> dict:
-    """The lab as a link shows it: files, comments, notes; nothing of the owner's side (ids of the lab, lesson, course, chapter)."""
+    """The lab as a link shows it: files, comments, notes; nothing of the owner's side (ids of the lab, lesson, course)."""
     response.headers["cache-control"] = "no-store"
     lesson, sh = await _open(db, token)
     out = await owner_labs.lab_out(db, await owner_labs._lab(db, lesson.id))
     course = await db.get(Course, lesson.course_id)
     out["id"] = 0
-    out["lesson"] = {"id": 0, "number": 0, "title": lesson.title, "course_id": 0, "course_name": course.name if course else "", "chapter": None}
+    out["lesson"] = {"id": 0, "number": 0, "title": lesson.title, "course_id": 0, "course_name": course.name if course else ""}
     out["mode"] = sh.mode
     return out
 

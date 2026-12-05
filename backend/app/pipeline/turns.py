@@ -1,4 +1,4 @@
-"""The turn of an assistant: what the lesson's, the lab's and the course's assistants share.
+"""The turn of an assistant: what the lesson's and the lab's assistants share.
 
 A turn runs in the background (it survives the browser closing): the model is asked, the tools it calls are run, its text
 and tool activity stream to the UI as events, and the reply is saved. Each assistant makes the `Bench` its turn works with
@@ -33,7 +33,6 @@ MAX_HISTORY_CHARS = 12_000
 PRUNE_AFTER_CHARS = 400_000
 RETRY_KINDS = ("rate_limit", "timeout", "network", "provider_error")
 _SUGGEST_RE = re.compile(r"```suggestions\s*(.*?)```", re.S)
-_REVIEW_RE = re.compile(r"```review\s*(.*?)```", re.S)
 
 
 # --------------------------------------------------------------------------- live turns
@@ -95,7 +94,7 @@ async def stream_events(turn: Turn, after: int = 0):
 
 
 def strip_blocks(text: str) -> str:
-    return _REVIEW_RE.sub("", _SUGGEST_RE.sub("", text)).strip()
+    return _SUGGEST_RE.sub("", text).strip()
 
 
 def parse_suggestions(text: str) -> list[str]:
@@ -109,37 +108,13 @@ def parse_suggestions(text: str) -> list[str]:
     return [str(s).strip()[:160] for s in data if str(s).strip()][:4] if isinstance(data, list) else []
 
 
-def parse_review(text: str) -> dict[str, Any] | None:
-    m = _REVIEW_RE.search(text)
-    if not m:
-        return None
-    try:
-        data = json.loads(m.group(1))
-    except ValueError:
-        return None
-    if not isinstance(data, dict):
-        return None
-    score = data.get("score")
-    issues = []
-    for it in data.get("issues") or []:
-        if isinstance(it, dict) and str(it.get("text") or "").strip():
-            issues.append({"chapter": str(it.get("chapter") or "")[:200], "chapter_id": it.get("chapter_id") if isinstance(it.get("chapter_id"), int) else None,
-                           "text": str(it["text"])[:600], "fix": str(it.get("fix") or it["text"])[:600]})
-    return {
-        "verdict": str(data.get("verdict") or "")[:600],
-        "score": int(score) if isinstance(score, int | float) and 0 <= score <= 10 else None,
-        "strengths": [str(s)[:300] for s in (data.get("strengths") or []) if str(s).strip()][:8],
-        "issues": issues[:20],
-    }
-
-
 def message_out(m: ChatMessage) -> dict[str, Any]:
     change = None
     if m.change:
         change = {k: v for k, v in m.change.items() if k not in ("pre", "post")}
     return {
         "id": m.id, "role": m.role, "content": m.content if m.role == "user" else strip_blocks(m.content), "status": m.status,
-        "scope": m.scope, "steps": m.steps or [], "change": change, "suggestions": m.suggestions or [], "review": m.review,
+        "scope": m.scope, "steps": m.steps or [], "change": change, "suggestions": m.suggestions or [],
         "reply_to": m.reply_to, "error": m.error, "tokens_in": m.tokens_in, "tokens_out": m.tokens_out, "cost_usd": m.cost_usd,
         "created_at": m.created_at,
     }
@@ -218,7 +193,7 @@ async def save(reply_id: int, **fields: Any) -> None:
 @dataclass
 class Bench:
     """What a turn works with: the prompt and the conversation so far, the tools and how to run them, and what to do at the end.
-    Each assistant makes one in its `_prepare` (agent.py, lab_agent.py, lesson_agent.py); `drive` runs the turn on it."""
+    Each assistant makes one in its `_prepare` (lab_agent.py, lesson_agent.py); `drive` runs the turn on it."""
 
     system: str
     messages: list[Message]
@@ -230,13 +205,6 @@ class Bench:
     gctx: gate.GateContext
     max_steps: int
     max_tokens: int
-    # async () -> None, after the reply is saved
-    on_changed: Any = None
-    # async () -> str | None, when the model wants to end its answer: what it still has to fix (it is sent back to it)
-    check: Any = None
-
-
-MAX_CHECKS = 2  # times a turn is sent back to fix what it wrote past the margin
 
 
 async def drive(turn: Turn, prepare: Any) -> None:
@@ -248,9 +216,8 @@ async def drive(turn: Turn, prepare: Any) -> None:
     cost = 0.0
     try:
         bench: Bench = await prepare()
-        messages, meta, mode, max_steps = bench.messages, bench.meta, bench.mode, bench.max_steps
+        messages, meta, max_steps = bench.messages, bench.meta, bench.max_steps
         finished_cleanly = False
-        checks = 0
 
         for step in range(max_steps):
             if turn.cancel:
@@ -291,18 +258,6 @@ async def drive(turn: Turn, prepare: Any) -> None:
             if not calls:
                 if not step_text.strip() and result.finish_reason == "length":
                     raise gate.GateSendError("risposta interrotta dal limite di output prima di scrivere qualcosa", kind="truncated")
-                # What it wrote must fit the page: if not, it is sent back to fix it before the answer ends.
-                note = await bench.check() if bench.check is not None and checks < MAX_CHECKS and step_text.strip() and not turn.cancel else None
-                if note:
-                    checks += 1
-                    sid = f"{step}-margins"
-                    steps.append({"id": sid, "name": "margin_check", "label": "Controllo dei margini", "status": "error",
-                                  "summary": "testo oltre il margine: lo correggo"})
-                    await turn.emit("tool", {"id": sid, "name": "margin_check", "label": "Controllo dei margini", "status": "running"})
-                    await turn.emit("tool_done", {"id": sid, "ok": False, "summary": "testo oltre il margine: lo correggo"})
-                    messages.append(Message(role="assistant", parts=[Part(type="text", text=step_text)]))
-                    messages.append(Message(role="user", parts=[Part(type="text", text=note)]))
-                    continue
                 finished_cleanly = True
                 break
             # The model asked for tools: run them, then let it continue.
@@ -338,10 +293,8 @@ async def drive(turn: Turn, prepare: Any) -> None:
 
         fields: dict[str, Any] = {"content": text_total, "steps": steps, "tokens_in": tokens_in, "tokens_out": tokens_out, "cost_usd": cost,
                                   "status": "done" if finished_cleanly and not turn.cancel else "cancelled",
-                                  "suggestions": parse_suggestions(text_total), "review": parse_review(text_total) if mode == "review" else None}
+                                  "suggestions": parse_suggestions(text_total)}
         await save(reply_id, **fields)
-        if bench.on_changed is not None:
-            await bench.on_changed()
         async with SessionLocal() as db:
             final = await db.get(ChatMessage, reply_id)
             await turn.emit("done", {"reply": message_out(final)})

@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import config
 from ..db import get_db
-from ..models import Chapter, ChatSession, Course, Lab, Lesson, LessonMark, LessonPage, LessonPlace, LessonShare
+from ..models import ChatSession, Course, Lab, Lesson, LessonMark, LessonPage, LessonPlace, LessonShare
 from ..security.access import Access, can_write, check, private_access, readable
 from ..security.auth import require_admin
 from ..services import blobs
@@ -61,7 +61,7 @@ def lesson_out(lesson: Lesson, course_name: str | None = None, stats: dict[str, 
     out: dict[str, Any] = {
         "id": lesson.id, "course_id": lesson.course_id, "number": lesson.number, "title": lesson.title, "status": lesson.status, "has_pdf": bool(lesson.pdf_blob),
         "pdf_name": lesson.pdf_name, "pdf_pages": lesson.pdf_pages,
-        "chapter_id": lesson.chapter_id, "created_at": lesson.created_at, "updated_at": lesson.updated_at,
+        "created_at": lesson.created_at, "updated_at": lesson.updated_at,
     }
     if course_name is not None:
         out["course_name"] = course_name
@@ -161,8 +161,6 @@ async def get_lesson(lesson_id: int, pages: bool = True, acc: Access = Depends(p
     course = await db.get(Course, lesson.course_id)
     out = lesson_out(lesson, course.name if course else None)
     out["can_write"] = course is not None and can_write(acc.user, course)
-    chapter = await db.get(Chapter, lesson.chapter_id) if lesson.chapter_id else None
-    out["chapter"] = {"id": chapter.id, "title": chapter.title, "position": chapter.position} if chapter else None
     out["lab"] = (await labs.lab_counts(db, [lesson.id])).get(lesson.id)
     out["last_page_id"] = (await db.execute(select(LessonPlace.page_id).where(LessonPlace.lesson_id == lesson.id, LessonPlace.user_id == acc.user.id))).scalar_one_or_none()
     if pages:
@@ -191,7 +189,6 @@ async def patch_lesson(lesson_id: int, body: LessonPatch, acc: Access = Depends(
         target = await _course(db, body.course_id, acc)
         lesson.number = await _next_number(db, target.id)  # before the move: the query flushes the lesson
         lesson.course_id = target.id
-        lesson.chapter_id = None  # its text stays where it was written; the new course has no chapter of this lesson
         # The questions asked about its slides and its lab go with it.
         lab_ids = select(Lab.id).where(Lab.lesson_id == lesson.id).scalar_subquery()
         await db.execute(update(ChatSession).where((ChatSession.lesson_id == lesson.id) | (ChatSession.lab_id.in_(lab_ids))).values(course_id=target.id))

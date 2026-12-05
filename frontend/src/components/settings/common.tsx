@@ -120,6 +120,4 @@ export const ROLE_SHORT_IT: Record<string, string> = {
 };
 
 export const PROMPT_IT: Record<string, string> = {
-  "agent.system": "Assistente AI (chat con strumenti)",
-  "agent.review": "Assistente AI: revisione del documento",
 };

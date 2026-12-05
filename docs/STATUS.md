@@ -164,15 +164,19 @@ deleted with the last step).
   public home page, reader and search, the public PDFs and LaTeX zips are gone; `/` leads to the sign-in, editors read
   only their own courses, and the site settings keep only the app's name. Migration 0038 drops `publications` and the
   courses' publishing columns. The links that share one lesson (`/s/<token>`) stay.
+* **No study text** (DECISIONS 146): a course is its lessons and labs. The chapters, the draft and its page
+  (`…/testo`), the course assistant and its review, LaTeX (projects, templates, compile, PDF and source downloads,
+  «Esporta tutto») and the `latex` service are gone. Search covers course names, lesson titles and the lessons'
+  notes. Migration 0039 drops `chapters`, `project_files`, `builds` and the course conversations.
 
 ## Definition of done: how each point is verified
 
 | Requirement | Evidence |
 |-------------|----------|
-| `docker compose up -d` (with `webnet` existing) starts everything | done on this server; all 5 services healthy |
+| `docker compose up -d` (with `webnet` existing) starts everything | done on this server; all 4 services healthy |
 | `lecta-frontend` reachable on `webnet` | `scripts/smoke.sh` (curl from a container on `webnet`) |
-| no published ports, nothing else on `webnet` | `scripts/smoke.sh` (`docker inspect` of every container; the compile container has `network_mode: none`) |
-| everything configured from the browser after the wizard | Settings covers account/2FA, providers, models, prompts, privacy, LaTeX, uploads, backup; `e2e/tests/02-providers.spec.ts` configures a provider and every role from the UI |
+| no published ports, nothing else on `webnet` | `scripts/smoke.sh` (`docker inspect` of every container) |
+| everything configured from the browser after the wizard | Settings covers account/2FA, providers, models, prompts, privacy, AI and costs, backup; `e2e/tests/02-providers.spec.ts` configures a provider and every role from the UI |
 | anonymous users reach only the sign-in and the lessons shared by link | `tests/test_boundary.py`: every route × every method (with and without bodies, forged cookies) → 404; no course is public (`test_no_course_is_public`); admin pages 404 in the browser (`e2e 01`) |
 | docs: running, service name + port, backup/restore, adding a provider, architecture | `docs/DEPLOY.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md` |
 
@@ -196,12 +200,7 @@ Open work, ideas and bugs are tracked on the [Features board](https://github.com
 
 ## Limitations (by design)
 
-* **LuaTeX's Lua `io` library isn't restricted by `openin_any`.** Mitigation: the
-  compile container has no network and only mounts build directories, with no
-  secrets or uploads (DECISIONS #19).
 * **Rate limits are in memory** (per backend process; there is only one).
-* Binary files in proposals (e.g. fallback images) can be included/excluded but not edited.
-* The TeX Live image is large (~5.5 GB, full scheme as specified).
 
 ## Known issues
 
@@ -213,4 +212,4 @@ Open work, ideas and bugs are tracked on the [Features board](https://github.com
 * Running: `docs/DEPLOY.md` · tests: `docs/DEVELOPMENT.md` · architecture: `docs/ARCHITECTURE.md`
 * Design: `docs/PLAN.md` · decisions and alternatives: `docs/DECISIONS.md`
 * AI gateway: `backend/app/egress/` · pipelines: `backend/app/pipeline/`
-* Compile service: `latex/compile_server.py` · frontend proxy: `frontend/server.mjs`
+* Frontend proxy: `frontend/server.mjs`

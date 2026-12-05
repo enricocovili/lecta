@@ -5,10 +5,7 @@ Self-hosted platform for university notes, worked on with an AI assistant.
 * **Lessons**: take notes during the lecture, Markdown next to every slide and pen strokes over it, on a tablet or a
   laptop; stuck on a slide, its ✦ button asks the assistant about it in a popup (it sees the slides around it and reads the whole
   lesson); a lesson's **lab** holds the files explained in class, to read and comment.
-* **Study text**: each course has a study text typeset by LaTeX. You read it as a
-  draft, and an **AI assistant** that reads and changes everything in the course does the editing (one click undoes an
-  answer); a double click on a passage lets you write it yourself, in place. The LaTeX project can be downloaded
-  whenever you want: plain LaTeX with standard packages, so it compiles in any editor.
+* **Courses**: a course gathers its lessons and their labs; search finds a course, a lesson or a word in the notes.
 * **People**: no sign-ups. An admin invites others with a link and they sign in with a password or a passkey, as readers (everything,
   read-only) or authors (their own courses). Nothing is public: `/` leads to the sign-in.
 
@@ -31,10 +28,10 @@ Details: [docs/DEPLOY.md](docs/DEPLOY.md).
 |-|-|
 | [DEPLOY.md](docs/DEPLOY.md) | running, first setup, AI providers, configuration, backup and restore, recovery |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | tests, repository layout, the planning board |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | services and networks, security boundaries, LaTeX sandbox, jobs |
-| [WORKSPACE.md](docs/WORKSPACE.md) | courses, the draft, the assistant, search and export |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | services and networks, security boundaries, jobs |
+| [WORKSPACE.md](docs/WORKSPACE.md) | courses and search |
 | [LESSONS.md](docs/LESSONS.md) · [LABS.md](docs/LABS.md) | lessons and their labs |
-| [AI-WORKSPACE.md](docs/AI-WORKSPACE.md) | API contract of the draft and the assistant |
+| [AI-WORKSPACE.md](docs/AI-WORKSPACE.md) | API contract of the lessons' and labs' assistant |
 | [STATUS.md](docs/STATUS.md) · [DECISIONS.md](docs/DECISIONS.md) · [PLAN.md](docs/PLAN.md) | where things stand, choices made, the original plan |
 
 Open work, ideas and bugs: the [Features board](https://github.com/users/enricocovili/projects/1).

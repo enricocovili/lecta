@@ -4,7 +4,7 @@ nothing in the course or the lesson is changed (the student brings an answer int
 Every question comes with the whole lesson in the prompt (each page's slide text, typed notes, whether it carries
 handwriting) and the pictures of the pages from ten before to ten after the one asked about, with the strokes drawn on them
 (the asked page at full size), and a sharp cut of the area the user picked on it, if any; the model looks at any other page
-with view_page and reads the lesson's chapter. A question stands alone: the earlier turns of the conversation are not sent.
+with view_page. A question stands alone: the earlier turns of the conversation are not sent.
 """
 
 from __future__ import annotations

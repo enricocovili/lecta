@@ -13,8 +13,8 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd -g 1000 app && useradd -u 1000 -g app -m -s /usr/sbin/nologin app \
- && mkdir -p /data /latex-work /run/lecta /secrets /app \
- && chown app:app /data /latex-work /run/lecta /app
+ && mkdir -p /data /secrets /app \
+ && chown app:app /data /app
 
 WORKDIR /app
 COPY requirements.txt requirements-dev.txt ./

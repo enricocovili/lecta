@@ -7,8 +7,7 @@ from PIL import ImageChops
 from app.pipeline import lesson_agent
 from app.services import lessons as ls
 
-from .test_agent import _events
-from .conftest import setup_fake
+from .conftest import setup_fake, stream_events
 from .test_lessons import new_lesson, slides_pdf, stroke
 
 
@@ -23,7 +22,7 @@ async def _ask(admin, s, text, **scope):
     r = await admin.post(f"/api/chat/sessions/{s['id']}/messages", json={"content": text, "scope": scope})
     assert r.status_code == 200, r.text
     reply = r.json()["reply"]
-    events = await _events(admin, reply["id"])
+    events = await stream_events(admin, reply["id"])
     return next(d for e, d in events if e in ("done", "error"))["reply"], events
 
 
@@ -47,10 +46,11 @@ def test_pages_are_drawn_with_their_strokes(tmp_path):
 async def test_the_lesson_has_its_own_conversations(admin):
     course, lesson, s = await _lesson(admin, n=2)
     assert s["lesson_id"] == lesson["id"] and s["lab_id"] is None
-    course_session = (await admin.post("/api/chat/sessions", json={"course_id": course["id"]})).json()
-    assert [x["id"] for x in (await admin.get("/api/chat/sessions", params={"course_id": course["id"]})).json()] == [course_session["id"]]
+    # A conversation names its lesson or its lab, not both.
+    both = {"course_id": course["id"], "lesson_id": lesson["id"], "lab_id": 1}
+    assert (await admin.post("/api/chat/sessions", json=both)).status_code == 422
     assert [x["id"] for x in (await admin.get("/api/chat/sessions", params={"course_id": course["id"], "lesson_id": lesson["id"]})).json()] == [s["id"]]
-    # A lesson of another course, a page of another lesson, a change or a review: refused.
+    # A lesson of another course, a page of another lesson, a mode it doesn't have: refused.
     _, other = await new_lesson(admin, n=1, course_name="Analisi")
     assert (await admin.post("/api/chat/sessions", json={"course_id": course["id"], "lesson_id": other["id"]})).status_code == 404
     r = await admin.post(f"/api/chat/sessions/{s['id']}/messages", json={"content": "x", "scope": {"page_id": other["pages"][0]["id"]}})
@@ -80,7 +80,7 @@ async def test_a_question_sees_the_pages_around_it_and_the_whole_lesson(admin):
     assert reply["status"] == "done" and "[p. 4] Slide 4" in reply["content"] and "Prima di questa domanda" not in reply["content"]
 
 
-async def test_it_looks_at_another_page_and_reads_the_chapter(admin):
+async def test_it_looks_at_another_page(admin):
     _, lesson, s = await _lesson(admin, n=3)
     reply, events = await _ask(admin, s, "Cosa c'era prima? FAKE:VIEW 3", page_id=lesson["pages"][0]["id"])
     assert [(d["name"], d["label"]) for e, d in events if e == "tool"] == [("view_page", "Guarda la pagina 3")]
@@ -88,8 +88,6 @@ async def test_it_looks_at_another_page_and_reads_the_chapter(admin):
     assert "Here is [p. 3] Slide 3" in reply["content"]
     reply, events = await _ask(admin, s, "FAKE:VIEW 9", page_id=lesson["pages"][0]["id"])
     assert next(d for e, d in events if e == "tool_done")["ok"] is False and "pages 1–3" in reply["content"]
-    reply, _ = await _ask(admin, s, "Cosa dice il capitolo?")
-    assert "not in a chapter yet" in reply["content"]
     # Without a page it still knows the lesson, with no pictures.
     reply, _ = await _ask(admin, s, "Riassumi la lezione")
     assert "nessuna immagine" in reply["content"] and "3 pagine" in reply["content"]

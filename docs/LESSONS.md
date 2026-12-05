@@ -66,15 +66,15 @@ slide by itself; bringing an answer into the notes takes the mark away, and the 
 
 Every question is sent with the **whole lesson** in the prompt (every page: the text printed on its slide, the typed notes, whether
 it carries handwriting) and the **pictures of the pages from ten before to ten after** the one asked about, strokes and typed text
-drawn on them (the asked page at 1600 px, the others at 1100 px). Its tools are `view_page` (any other page as a picture) and
-`read_chapter` (the lesson's section of its chapter). It **only explains**: no tool changes anything, and a turn has nothing to undo. A question stands alone: the earlier ones are not sent with it. Under the answer, **«Aggiungi agli appunti»**
+drawn on them (the asked page at 1600 px, the others at 1100 px). Its tool is `view_page` (any other page as a picture). It
+**only explains**: no tool changes anything, and a turn has nothing to undo. A question stands alone: the earlier ones are not sent with it. Under the answer, **«Aggiungi agli appunti»**
 puts it at the end of the notes of the page asked about (a blank line after what is there), where it is edited like the rest;
 it is one step of the editor's history, so Ctrl+Z takes it out, and the
 editor scrolls to the page.
-The prompt is `lesson.system` (Settings → Prompt). Conversations belong to the lesson (`chat_sessions.lesson_id`), stay out of the
-course text's list and follow the lesson when it moves to another course. The turn is `turns.drive` on a bench made by
-`pipeline/lesson_agent.py` (tools in `pipeline/lesson_tools.py`); the chat API is the course assistant's
-([AI-WORKSPACE.md](AI-WORKSPACE.md#the-lessons-assistant)).
+The prompt is `lesson.system` (Settings → Prompt). Conversations belong to the lesson (`chat_sessions.lesson_id`) and follow the
+lesson when it moves to another course. The turn is `turns.drive` on a bench made by
+`pipeline/lesson_agent.py` (tools in `pipeline/lesson_tools.py`); the chat API is in
+[AI-WORKSPACE.md](AI-WORKSPACE.md).
 
 ## State: in corso / completata
 
@@ -140,24 +140,5 @@ The owner manages the links in «Condividi»: create, copy, replace (the old lin
 |------|-|
 | `GET/POST /api/lessons/{id}/shares` `{mode: read\|write, new_link?}` · `DELETE /api/lessons/{id}/shares/{mode}` | the owner's links |
 | `POST /api/lessons/{id}/sync` `{known: {page_id: version}}` | the order of the pages and the pages whose version differs (the owner's editor uses it while the lesson has links) |
-| `GET /api/public/lesson/{token}` · `/pdf` · `/annotated.pdf` · `/notes.md` · `/bundle.zip` | what a link shows (no guidelines, chapter or ids of the owner's side; `has_lab`) |
+| `GET /api/public/lesson/{token}` · `/pdf` · `/annotated.pdf` · `/notes.md` · `/bundle.zip` | what a link shows (no ids of the owner's side; `has_lab`) |
 | `POST …/sync` · `PUT …/pages/{pid}` · `POST …/pages` · `POST …/pages/restore` · `DELETE …/pages/{pid}` | the same as the owner's, **write links only** (403 on a read link) |
-
-## Lesson ↔ chapter
-
-Lessons whose text was written into the course by the import that existed until December 2026 («Integra appunti»,
-DECISIONS 143) keep the link `lessons.chapter_id` (cleared if the chapter is deleted or the lesson moves to another
-subject). In the chapter's `.tex` the lesson's text sits between two marker comments, which the lesson's and the lab's
-assistants use to read the lesson's section (`read_chapter`):
-
-```latex
-% ==== Lecta: lezione 12 «Campionamento» (30/09/2026)
-…the text…
-% ==== Lecta: fine lezione 12
-```
-
-## Writing guidelines
-
-Each course has `guidelines` (text, up to 8000 characters, in the course settings; empty = the AI decides). They reach the
-course assistant's system prompt as an instruction for whatever it writes, and never override the rules about formulas,
-pictures and not inventing content.

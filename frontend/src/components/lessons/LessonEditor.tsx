@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, get, patch } from "../../lib/api";
 import { isAdmin, type Role } from "../../lib/roles";
 import { Icon } from "../icons";
-import Pop from "../workspace/Pop";
+import Pop from "../assistant/Pop";
 import { Confirm, Seg, toast, toastError, useLocalStorage } from "../ui";
 import { FindBar, selectedWords, useLessonFind } from "./FindBar";
 import { clampZoom, stepZoom, useGestures, ZOOM_MAX, ZOOM_MIN, type GestureOptions } from "./gestures";
@@ -25,7 +25,6 @@ export interface LessonData {
   status: LessonStatus;
   has_pdf: boolean;
   pdf_pages: number;
-  chapter_id: number | null;
   last_page_id: number | null;
   /** the lesson's laboratory, if it has one */
   lab?: { files: number; comments: number } | null;
@@ -759,7 +758,7 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
           message={
             <>
               «{labels[pages.findIndex((p) => p.id === askRemove)] ?? "Questa pagina"}» esce dalla lezione con i suoi appunti e le sue scritte
-              {pagesRef.current.find((p) => p.id === askRemove)?.kind === "slide" ? " e non entra nel testo generato" : ""}. Puoi annullare con Ctrl+Z.
+              . Puoi annullare con Ctrl+Z.
             </>
           }
           onConfirm={() => removePage(askRemove)}

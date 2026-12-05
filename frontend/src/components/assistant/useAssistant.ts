@@ -1,4 +1,4 @@
-// The AI conversation of a course (or of one of its lessons, or of a lesson's lab): sessions, sending, live streaming of a turn (with reconnect) and undo.
+// The AI conversation of a lesson or of a lesson's lab: sessions, sending, live streaming of a turn (with reconnect) and undo.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, del, get, post, streamSSE } from "../../lib/api";
 import { toast, toastError } from "../ui";
@@ -14,32 +14,18 @@ function normalize(m: Partial<Message> & { id: number; role: Message["role"] }):
     steps: [],
     change: null,
     suggestions: [],
-    review: null,
     error: null,
     ...m,
   } as Message;
 }
 
-/** Chapters the AI changed in the last day (marked in the outline). */
-export function recentAiChapters(messages: Message[], hours = 24): Set<number> {
-  const out = new Set<number>();
-  const since = Date.now() - hours * 3600_000;
-  for (const m of messages) {
-    if (m.role !== "assistant" || m.change?.status !== "applied") continue;
-    if (m.created_at && new Date(m.created_at).getTime() < since) continue;
-    for (const f of m.change.files) if (f.chapter_id != null) out.add(f.chapter_id);
-    for (const c of m.change.chapters ?? []) if (c.op !== "deleted") out.add(c.id);
-  }
-  return out;
-}
-
 interface Opts {
   courseId: number;
-  /** the conversations of this lab instead of the course's text */
+  /** the conversations of this lab… */
   labId?: number;
-  /** the conversations about this lesson's slides instead of the course's text */
+  /** …or about this lesson's slides */
   lessonId?: number;
-  /** The AI wrote something (`final`: the turn is over or was undone). Refresh the draft. */
+  /** The AI wrote something (`final`: the turn is over or was undone). */
   onChange: (files: ChangedFile[], final: boolean) => void;
   /** false: the earlier conversations are not loaded, a question goes on in the most recent one (a lesson's one-shot popup) */
   history?: boolean;
@@ -48,7 +34,7 @@ interface Opts {
 }
 
 export function useAssistant({ courseId, labId, lessonId, onChange, history = true, enabled = true }: Opts) {
-  const where = labId ? { course_id: courseId, lab_id: labId } : lessonId ? { course_id: courseId, lesson_id: lessonId } : { course_id: courseId };
+  const where = labId ? { course_id: courseId, lab_id: labId } : { course_id: courseId, lesson_id: lessonId };
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -92,7 +78,7 @@ export function useAssistant({ courseId, labId, lessonId, onChange, history = tr
           patch(replyId, (m) => ({ ...m, steps: m.steps.map((s) => (s.id === String(d.id) ? { ...s, status: d.ok ? "ok" : "error", summary: d.summary } : s)) }));
         else if (ev === "change") {
           const files: ChangedFile[] = d?.files ?? [];
-          patch(replyId, (m) => ({ ...m, change: { status: "applied", files, chapters: m.change?.chapters } }));
+          patch(replyId, (m) => ({ ...m, change: { status: "applied", files } }));
           cb.current(files, false);
         } else if (ev === "done") {
           finished = true;

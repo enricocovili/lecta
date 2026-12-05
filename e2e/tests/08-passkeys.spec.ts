@@ -248,11 +248,11 @@ test.describe("Passkey", () => {
     await ac.close();
   });
 
-  test("a reader reads a course and its draft without changing anything; an author doesn't see an admin's course", async ({ page, browser, baseURL }) => {
+  test("a reader reads a course without changing anything; an author doesn't see an admin's course", async ({ page, browser, baseURL }) => {
     test.setTimeout(180_000);
     await login(page);
 
-    // The reader («Lettore») opens the admin's course: no settings, new lessons or assistant anywhere.
+    // The reader («Lettore») opens the admin's course: no settings, no new lessons.
     const { context: rc, p: reader } = await invited(page, browser, baseURL!, "viewer", "studente");
     const con = watchConsole(reader);
     await reader.goto("/admin/courses");
@@ -264,36 +264,7 @@ test.describe("Passkey", () => {
     await expect(overview).toContainText(`di ${USER}`);
     await expect(overview.getByRole("button", { name: "Impostazioni della materia" })).toHaveCount(0);
     await expect(overview.getByRole("button", { name: "Nuova lezione" })).toHaveCount(0);
-    // Both downloads under «Scarica ▾», as in the text; the PDF is the one already compiled.
-    await overview.getByRole("button", { name: "Scarica", exact: true }).click();
-    await expect(overview.getByTestId("overview-source")).toHaveAttribute("href", /\/api\/courses\/\d+\/source\.zip$/);
-    await expect(overview.getByTestId("overview-pdf")).toHaveText("PDF (ultima versione)");
-    await reader.keyboard.press("Escape");
-    await overview.getByRole("link", { name: "Apri il testo" }).first().click();
-    await reader.waitForURL(/\/admin\/courses\/\d+\/testo$/);
-    await expect(reader.getByTestId("read-only")).toHaveText(`Sola lettura · di ${USER}`);
-    await expect(reader.getByRole("button", { name: "Assistente AI" })).toHaveCount(0);
-    const outline = reader.getByRole("navigation", { name: "Struttura del documento" });
-    await expect(outline.getByText("Spazi vettoriali")).toBeVisible();
-    await expect(outline.getByRole("button", { name: "Aggiungi capitolo" })).toHaveCount(0);
-    await expect(outline.getByRole("button", { name: /Azioni sul capitolo/ })).toHaveCount(0);
-    await expect(outline.getByRole("button", { name: "Nuova lezione" })).toHaveCount(0);
-    // The draft is there to read: a click picks nothing (no assistant), a double click opens nothing.
-    const block = reader.getByTestId("doc-preview").locator(".doc-block:not(.doc-heading):has(img)").first();
-    await expect(block).toBeVisible({ timeout: 60_000 });
-    await block.click();
-    await expect(reader.getByTestId("selection-toolbar")).toHaveCount(0);
-    await block.dblclick();
-    await expect(reader.getByTestId("block-editor")).toHaveCount(0);
-    await reader.keyboard.press("Escape");
-    await reader.getByRole("button", { name: "Altre azioni" }).click();
-    await expect(reader.getByRole("button", { name: "Impostazioni della materia" })).toHaveCount(0);
-    await expect(reader.getByRole("button", { name: "Nuova lezione" })).toHaveCount(0);
-    await expect(reader.getByRole("link", { name: "Lezioni di questa materia" })).toBeVisible();
-    // Only the PDF already compiled: nothing is compiled for a reader.
-    await reader.keyboard.press("Escape");
-    await reader.getByRole("tab", { name: "PDF" }).click();
-    await expect(reader.locator(".pdfpane-err")).toHaveCount(0);
+    await expect(overview.getByTestId("new-lesson")).toHaveCount(0);
     con.assertClean();
 
     // An author («Autore») doesn't see the admin's course: not in the list, 404 at its address.
@@ -306,8 +277,8 @@ test.describe("Passkey", () => {
     con2.assertClean([/status of 404/]);
     // The admin's own course says nothing of an owner, and keeps every control.
     await openCourse(page, /Algebra Lineare/);
-    await expect(page.getByTestId("read-only")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Assistente AI" })).toBeVisible();
+    await expect(page.getByTestId("course-overview")).not.toContainText(`di ${USER}`);
+    await expect(page.getByRole("button", { name: "Impostazioni della materia" })).toBeVisible();
     await rc.close();
     await ac.close();
   });

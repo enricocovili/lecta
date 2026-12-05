@@ -43,7 +43,7 @@ export default function SharedLesson({ token }: { token: string }) {
   }
   const lesson: LessonData = {
     id: 0, number: 0, course_id: 0, course_name: data.course_name, title: data.title, status: "working", has_pdf: data.has_pdf, pdf_pages: data.pdf_pages,
-    chapter_id: null, last_page_id: null, pages: data.pages,
+    last_page_id: null, pages: data.pages,
   };
   const access: Access = data.mode;
   return (

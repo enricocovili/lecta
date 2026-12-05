@@ -113,7 +113,7 @@ async def test_private_websocket_rejected(app):
 
 
 async def test_no_course_is_public(admin, anon):
-    r = await admin.post("/api/courses", json={"name": "Segreto", "chapters": ["Intro"]})
+    r = await admin.post("/api/courses", json={"name": "Segreto"})
     assert r.status_code == 201
     slug = r.json()["slug"]
     for url in ["/api/public/courses", f"/api/public/courses/{slug}", f"/api/public/courses/{slug}.pdf", "/api/public/search?q=Segreto"]:

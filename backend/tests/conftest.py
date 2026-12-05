@@ -9,6 +9,7 @@ compile service is exercised over its unix socket.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import tempfile
@@ -251,3 +252,17 @@ async def setup_fake(admin) -> int:
     r = await admin.put("/api/settings/roles", json={"chat": {"primary": {"provider_id": pid, "model": "fake-large"}}})
     assert r.status_code == 200, r.text
     return pid
+
+
+async def stream_events(client, rid: int, after: int = 0) -> list[tuple[str, dict]]:
+    """The events of an assistant's reply, read to the end."""
+    out = []
+    async with client.stream("GET", f"/api/chat/replies/{rid}/events", params={"after": after}) as r:
+        assert r.status_code == 200, await r.aread()
+        ev = None
+        async for line in r.aiter_lines():
+            if line.startswith("event:"):
+                ev = line[6:].strip()
+            elif line.startswith("data:") and ev:
+                out.append((ev, json.loads(line[5:])))
+    return out

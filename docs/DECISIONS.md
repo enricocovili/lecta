@@ -987,3 +987,20 @@ with an assistant that can touch everything. API contract in `docs/AI-WORKSPACE.
      removed site settings; the downgrade makes the empty table and the columns again (every course unpublished). The
      PDFs of past publications stay in the blob store. *Alternatives:* keeping a read-only public listing of PDFs
      (the PDF itself goes with the study text).
+146. **No study text: a course is its lessons and labs.** The last piece of 142. Removed: the course assistant
+     (`pipeline/agent.py`, `agent_tools.py`, the prompts `agent.system` and `agent.review`, the review card and the
+     margin check), the chapters and the LaTeX project behind them (`services/projects.py`, `blocks.py`, `draft.py`,
+     `latex.py`, `latexmacros.py`, `tables.py`, `templates.py`, `texlog.py`, `compile.py`, `source_export.py`), the
+     text's page (`/admin/courses/{id}/testo`, the outline, the draft, the PDF tab, the block editor) and its API
+     (`api/editor.py`, `api/preview.py`, the chapter, draft, compile, PDF, source and template routes), the LaTeX and
+     template settings, «Esporta tutto», the `latex` compile service with its volumes and `LECTA_LATEX_*` settings, and
+     the course's chapters field, engine, preamble and guidelines. The lessons' and labs' assistants lose
+     `read_chapter`; a conversation must now name a lesson or a lab (422 otherwise). Search keeps working on what is
+     left: course names, lesson titles and the notes on the lessons' pages (`ILIKE`, a snippet around the match).
+     Migration 0039 drops `chapters`, `project_files` and `builds`, `lessons.chapter_id`, `chat_sessions.chapter_id`,
+     `chat_messages.review`, the three course columns, the course conversations with their messages, the two prompts'
+     edited versions and the `latex` and `template` settings (counted in the log); the downgrade makes the empty tables
+     and columns again. The files under the old `latex-work` volume and the blobs of past builds are not touched.
+     *Alternatives:* keeping the chapters as plain markdown pages (another editor to build and keep, for a part of the
+     app that is being dropped); keeping the PDF export of the lessons' notes per course (the lessons already export
+     their own PDF).

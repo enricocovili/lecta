@@ -2,7 +2,7 @@
 // Nothing runs: outputs are what the notebook already holds, and HTML outputs are not shown (only their plain text).
 import { useMemo, type ReactNode } from "react";
 import { Icon } from "../icons";
-import { Markdown } from "../workspace/Markdown";
+import { Markdown } from "../assistant/Markdown";
 import StaticCode from "./StaticCode";
 
 type Text = string | string[];

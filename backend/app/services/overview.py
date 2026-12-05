@@ -1,7 +1,6 @@
-"""Workspace overview: per-course state (done / wip / working / error).
+"""Per-course state (ok / wip / working / error), for the admin Home and the sidebar tree.
 
-Used by the admin Home and the sidebar tree. Everything is derived from existing
-rows (jobs, builds); nothing is stored.
+Everything is derived from existing rows (jobs, lessons); nothing is stored.
 """
 
 from __future__ import annotations
@@ -9,10 +8,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models import Build, Chapter, Course, Job, Lesson
+from ..models import Course, Job, Lesson
 from . import jobs as jobs_svc
 
 # Internal/maintenance jobs that don't make a course's state.
@@ -31,43 +30,14 @@ def _ts(dt: datetime | None) -> float:
 
 
 async def course_states(db: AsyncSession) -> dict[int, dict[str, Any]]:
-    """State of every course: {status: ok|wip|working|error, reason, active_job, last_build}."""
+    """State of every course: {status: ok|wip|working|error, reason, active_job}."""
     courses = (await db.execute(select(Course.id, Course.updated_at))).all()
     out: dict[int, dict[str, Any]] = {
-        cid: {"status": "ok", "reason": None, "active_job": None, "last_build": None, "updated_at": upd}
+        cid: {"status": "ok", "reason": None, "active_job": None, "updated_at": upd}
         for cid, upd in courses
     }
     if not out:
         return out
-
-    # Latest non-superseded draft build per course.
-    latest_build = (
-        select(Build.course_id, func.max(Build.id).label("bid"))
-        .where(Build.kind == "draft", Build.status != "superseded")
-        .group_by(Build.course_id)
-        .subquery()
-    )
-    for b in (await db.execute(select(Build).join(latest_build, latest_build.c.bid == Build.id))).scalars():
-        errors = [d for d in (b.diagnostics or []) if isinstance(d, dict) and d.get("level") == "error"]
-        first = errors[0] if errors else None
-        out[b.course_id]["last_build"] = {
-            "id": b.id,
-            "status": b.status,
-            "at": b.created_at,
-            "errors": len(errors),
-            "first_error": (
-                {"file": first.get("file"), "line": first.get("line"), "message": (first.get("message") or "")[:200]} if first else None
-            ),
-        }
-
-    # Name the chapter a compile error points at ("Memoria virtuale", line 212).
-    wanted = {(cid, st["last_build"]["first_error"]["file"]) for cid, st in out.items() if st["last_build"] and st["last_build"]["first_error"] and st["last_build"]["first_error"]["file"]}
-    if wanted:
-        rows = await db.execute(select(Chapter.course_id, Chapter.path, Chapter.id, Chapter.title).where(Chapter.course_id.in_([c for c, _ in wanted])))
-        for cid, path, ch_id, title in rows.all():
-            if (cid, path) in wanted:
-                fe = out[cid]["last_build"]["first_error"]
-                fe["chapter_id"], fe["chapter_title"] = ch_id, title
 
     # Active top-level jobs (newest first) and the latest finished one per course.
     jobs = (
@@ -93,12 +63,8 @@ async def course_states(db: AsyncSession) -> dict[int, dict[str, Any]]:
     unfinished = set((await db.execute(select(Lesson.course_id).where(Lesson.status != "completed").distinct())).scalars())
 
     for cid, st in out.items():
-        build = st["last_build"]
         failed = last_finished.get(cid)
-        build_at = _ts(build["at"]) if build else 0.0
-        if build and build["status"] in ("error", "timeout"):
-            st["status"], st["reason"] = "error", "compile"
-        elif failed is not None and failed.status == "failed" and _ts(failed.finished_at or failed.updated_at) > build_at:
+        if failed is not None and failed.status == "failed":
             st["status"], st["reason"] = "error", "job"
             st["failed_job"] = {"id": failed.id, "title": failed.title, "error": _first_line(failed.error)}
         elif st["active_job"]:

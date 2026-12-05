@@ -1,5 +1,5 @@
 """The lab assistant: an assistant's turn (turns.drive) on a lesson's laboratory. It reads the lab's files, comments
-and notes, the theory lesson and its chapter; it changes the lab's text files and adds comments when asked. Changes are
+and notes and the theory lesson; it changes the lab's text files and adds comments when asked. Changes are
 applied at once; the turn's first write snapshots the lab (files by version, text in the blob store, the comment ids), so the
 whole turn can be undone in one click.
 """
@@ -68,7 +68,7 @@ def summarize(pre: dict[str, Any], cur: dict[str, Any], comment_files: dict[str,
         else:
             op = "comment"
         added, removed, hunks = turns.diff(_text(before["blob"]) if before else [], _text(now["blob"])) if op != "comment" else (0, 0, [])
-        out.append({"path": now["path"], "file_id": int(fid), "chapter_id": None, "op": op, "added": added, "removed": removed, "hunks": hunks, "comments": added_comments})
+        out.append({"path": now["path"], "file_id": int(fid), "op": op, "added": added, "removed": removed, "hunks": hunks, "comments": added_comments})
     return {"files": out}
 
 

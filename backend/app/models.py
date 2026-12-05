@@ -20,8 +20,8 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):
@@ -129,52 +129,7 @@ class Course(Base):
     language: Mapped[str] = mapped_column(String(16), default="it", server_default="it")
     tags: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
     description: Mapped[str | None] = mapped_column(Text)
-    preamble_override: Mapped[str | None] = mapped_column(Text)
-    engine: Mapped[str | None] = mapped_column(String(16))  # None = global default
-    # The student's guidelines for writing this subject's text; empty = the AI decides.
-    guidelines: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _now()
-    updated_at: Mapped[datetime] = _now()
-
-    chapters: Mapped[list[Chapter]] = relationship(
-        back_populates="course", order_by="Chapter.position", cascade="all, delete-orphan"
-    )
-
-
-class Chapter(Base):
-    __tablename__ = "chapters"
-    __table_args__ = (UniqueConstraint("course_id", "slug"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
-    position: Mapped[int] = mapped_column(Integer)
-    slug: Mapped[str] = mapped_column(String(120))
-    title: Mapped[str] = mapped_column(String(300))
-    path: Mapped[str] = mapped_column(String(300))  # chapters/NN-slug.tex
-    created_at: Mapped[datetime] = _now()
-    updated_at: Mapped[datetime] = _now()
-
-    course: Mapped[Course] = relationship(back_populates="chapters")
-
-
-class ProjectFile(Base):
-    """Current state of one file of a course's LaTeX project."""
-
-    __tablename__ = "project_files"
-    __table_args__ = (
-        UniqueConstraint("course_id", "path"),
-        Index("ix_project_files_tsv", "tsv", postgresql_using="gin"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
-    path: Mapped[str] = mapped_column(String(300))
-    blob: Mapped[str] = mapped_column(String(64))  # sha256 hex in the blob store
-    size: Mapped[int] = mapped_column(BigInteger)
-    is_text: Mapped[bool] = mapped_column(Boolean)
-    text_content: Mapped[str | None] = mapped_column(Text)
-    tsv: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
-    meta: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     updated_at: Mapped[datetime] = _now()
 
 
@@ -196,8 +151,6 @@ class Lesson(Base):
     pdf_blob: Mapped[str | None] = mapped_column(String(64))  # the slides, in the blob store
     pdf_name: Mapped[str | None] = mapped_column(Text)
     pdf_pages: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    # The chapter holding this lesson's text (its section is between «lezione N» markers), as the import left it.
-    chapter_id: Mapped[int | None] = mapped_column(ForeignKey("chapters.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
 
@@ -369,26 +322,6 @@ class JobStep(Base):
 # --------------------------------------------------------------------------- builds
 
 
-class Build(Base):
-    """Result of one compile (draft build)."""
-
-    __tablename__ = "builds"
-    __table_args__ = (Index("ix_builds_course_kind", "course_id", "kind", "id"),)
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(20))  # draft
-    status: Mapped[str] = mapped_column(String(20))  # ok | error | timeout | superseded
-    engine: Mapped[str] = mapped_column(String(16))
-    includeonly: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
-    seconds: Mapped[float] = mapped_column(Float, default=0.0)
-    diagnostics: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
-    figures: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
-    log: Mapped[str] = mapped_column(Text, default="")
-    pdf_path: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = _now()
-
-
 # --------------------------------------------------------------------------- AI providers
 
 
@@ -453,7 +386,7 @@ class AuditLog(Base):
     user_id: Mapped[int | None] = mapped_column(Integer)
 
 
-# --------------------------------------------------------------------------- review chat
+# --------------------------------------------------------------------------- the assistants' conversations
 
 
 class ChatSession(Base):
@@ -463,10 +396,9 @@ class ChatSession(Base):
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
     # Who started it: only they (and the admins) see it.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    chapter_id: Mapped[int | None] = mapped_column(ForeignKey("chapters.id", ondelete="SET NULL"))
-    # A conversation of a lesson's lab (its assistant works on the lab's files); None: the course's text.
+    # A conversation of a lesson's lab (its assistant works on the lab's files)…
     lab_id: Mapped[int | None] = mapped_column(ForeignKey("labs.id", ondelete="CASCADE"), index=True)
-    # A conversation about a lesson's slides (its assistant only explains); None: the course's text or a lab.
+    # …or about a lesson's slides (its assistant only explains): exactly one of the two is set.
     lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = _now()
@@ -484,12 +416,11 @@ class ChatMessage(Base):
     status: Mapped[str] = mapped_column(String(20), default="ready")
     scope: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     request: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # the exact EgressRequest (user messages)
-    # assistant: what the turn changed {status: applied|undone, files: [...], chapters: [...], pre/post snapshots for undo}
+    # assistant: what the turn changed {status: applied|undone, files: [...], pre/post snapshots for undo}
     change: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # assistant: the tool calls of the turn [{id, name, label, status, summary}]
     steps: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
     suggestions: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
-    review: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # document feedback (mode "review")
     reply_to: Mapped[int | None] = mapped_column(Integer)
     error: Mapped[str | None] = mapped_column(Text)
     tokens_in: Mapped[int] = mapped_column(Integer, default=0)

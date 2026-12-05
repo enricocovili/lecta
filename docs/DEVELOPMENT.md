@@ -10,7 +10,7 @@ scripts/smoke.sh --full    # + isolated copy of the stack: setup, login, SSE, We
 scripts/e2e.sh             # browser tests (Playwright/Chromium in Docker) on an isolated stack
 ```
 
-`scripts/test.sh` uses a throw-away database on the stack's Postgres and the real compile service.
+`scripts/test.sh` uses a throw-away database on the stack's Postgres (it starts only `db`).
 
 ## Repository layout
 
@@ -18,11 +18,10 @@ scripts/e2e.sh             # browser tests (Playwright/Chromium in Docker) on an
 docker-compose.yml     the stack (no ports, webnet external)
 backend/               FastAPI app + worker (same image)
   app/api/             routers            app/egress/   AI gateway + provider adapters (tool calling)
-  app/pipeline/        the assistants (turns, tooling; agent, agent_tools; lesson_agent, lab_agent)
-  app/services/        projects, compile client, blocks + draft (typeset draft), source_export, settings…
+  app/pipeline/        the assistants (turns, tooling; lesson_agent, lab_agent and their tools)
+  app/services/        lessons, labs, settings, prompts, overview…
   app/security/        auth, CSRF, ASGI guard       alembic/   migrations
   tests/               pytest suite (+ synthetic fixtures)
-latex/                 compile service (TeX Live, stdlib Python, unix socket)
 frontend/              Astro + React islands, server.mjs (proxy)
 db/                    Postgres + pgvector image (password generated on first boot; the vector extension is no longer used)
 e2e/                   Playwright browser tests

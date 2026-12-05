@@ -7,7 +7,7 @@ import type { Me } from "./lib/roles";
 import { backendGet } from "./lib/server";
 
 // Pages only admins may use (decision 124). The admin-only settings sections (providers, models, prompts, AI and
-// costs, LaTeX, index, site, users…) are tabs of /admin/settings behind a URL hash the server never sees: the page
+// costs, backup, users…) are tabs of /admin/settings behind a URL hash the server never sees: the page
 // leaves them out for the other roles.
 const ADMIN_ONLY = ["/admin/audit"];
 

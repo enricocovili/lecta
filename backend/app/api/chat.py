@@ -1,4 +1,4 @@
-"""The AI assistant: chat sessions per course (or per lesson's lab, or per lesson), turns that run in the background (streamed as events), undo."""
+"""The assistants of a lesson and of its lab: conversations, turns that run in the background (streamed as events), undo (the lab's)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
 from ..egress import gate
-from ..models import Chapter, ChatMessage, ChatSession, Course, Lab, LabFile, Lesson, LessonPage, User
-from ..pipeline import agent, lab_agent, lesson_agent, turns
+from ..models import ChatMessage, ChatSession, Course, Lab, LabFile, Lesson, LessonPage, User
+from ..pipeline import lab_agent, lesson_agent, turns
 from ..security.access import Access, chat_access, chats_visible, check
 
 router = APIRouter(dependencies=[Depends(chat_access)])
@@ -24,7 +24,7 @@ message_out = turns.message_out
 
 
 def session_out(s: ChatSession, author: str | None = None) -> dict[str, Any]:
-    return {"id": s.id, "course_id": s.course_id, "chapter_id": s.chapter_id, "lab_id": s.lab_id, "lesson_id": s.lesson_id, "title": s.title,
+    return {"id": s.id, "course_id": s.course_id, "lab_id": s.lab_id, "lesson_id": s.lesson_id, "title": s.title,
             "user_id": s.user_id, "author": author, "created_at": s.created_at, "updated_at": s.updated_at}
 
 
@@ -33,9 +33,7 @@ async def _author(db: AsyncSession, s: ChatSession) -> str | None:
 
 
 def _running(s: ChatSession) -> turns.Turn | None:
-    if s.lesson_id:
-        return lesson_agent.running_turn(s.lesson_id)
-    return lab_agent.running_turn(s.lab_id) if s.lab_id else agent.running_turn(s.course_id)
+    return lesson_agent.running_turn(s.lesson_id) if s.lesson_id else lab_agent.running_turn(s.lab_id)
 
 
 async def _session(db: AsyncSession, sid: int) -> ChatSession:
@@ -45,25 +43,28 @@ async def _session(db: AsyncSession, sid: int) -> ChatSession:
     return s
 
 
+def _one_of(lab_id: int | None, lesson_id: int | None) -> None:
+    if (lab_id is None) == (lesson_id is None):
+        raise HTTPException(status_code=422, detail="Una conversazione è di una lezione (lesson_id) o del suo laboratorio (lab_id)")
+
+
 @router.get("/chat/sessions")
-async def list_sessions(course_id: int, chapter_id: int | None = None, lab_id: int | None = None, lesson_id: int | None = None,
+async def list_sessions(course_id: int, lab_id: int | None = None, lesson_id: int | None = None,
                         acc: Access = Depends(chat_access), db: AsyncSession = Depends(get_db)) -> list[dict]:
-    """The user's conversations (an admin's: everybody's, with the author) about the course's text, or (with `lab_id`)
-    those of one of its labs, or (with `lesson_id`) of a lesson."""
+    """The user's conversations (an admin's: everybody's, with the author) about one of the course's lessons
+    (`lesson_id`) or labs (`lab_id`)."""
+    _one_of(lab_id, lesson_id)
     q = (
         select(ChatSession, User.username).join(User, User.id == ChatSession.user_id)
         .where(ChatSession.course_id == course_id, chats_visible(acc.user)).order_by(ChatSession.updated_at.desc())
     )
     q = q.where(ChatSession.lab_id == lab_id) if lab_id is not None else q.where(ChatSession.lab_id.is_(None))
     q = q.where(ChatSession.lesson_id == lesson_id) if lesson_id is not None else q.where(ChatSession.lesson_id.is_(None))
-    if chapter_id is not None:
-        q = q.where(ChatSession.chapter_id == chapter_id)
     return [session_out(s, author) for s, author in (await db.execute(q)).all()]
 
 
 class SessionIn(BaseModel):
     course_id: int
-    chapter_id: int | None = None
     lab_id: int | None = None  # a conversation of the lab of one of the course's lessons
     lesson_id: int | None = None  # a conversation about the slides of one of the course's lessons
     title: str | None = Field(None, max_length=200)
@@ -73,10 +74,7 @@ class SessionIn(BaseModel):
 async def create_session(body: SessionIn, acc: Access = Depends(chat_access), db: AsyncSession = Depends(get_db)) -> dict:
     # The assistant works only for whoever may change the course.
     course = check(acc, await db.get(Course, body.course_id), write=True)
-    if body.chapter_id:
-        ch = await db.get(Chapter, body.chapter_id)
-        if ch is None or ch.course_id != course.id:
-            raise HTTPException(status_code=404, detail="Not Found")
+    _one_of(body.lab_id, body.lesson_id)
     if body.lab_id:
         lab = await db.get(Lab, body.lab_id)
         lesson = await db.get(Lesson, lab.lesson_id) if lab else None
@@ -84,10 +82,9 @@ async def create_session(body: SessionIn, acc: Access = Depends(chat_access), db
             raise HTTPException(status_code=404, detail="Not Found")
     if body.lesson_id:
         lesson = await db.get(Lesson, body.lesson_id)
-        if lesson is None or lesson.course_id != course.id or body.lab_id:
+        if lesson is None or lesson.course_id != course.id:
             raise HTTPException(status_code=404, detail="Not Found")
-    s = ChatSession(course_id=course.id, user_id=acc.user.id, chapter_id=None if body.lab_id or body.lesson_id else body.chapter_id, lab_id=body.lab_id,
-                    lesson_id=body.lesson_id, title=body.title or "Nuova conversazione")
+    s = ChatSession(course_id=course.id, user_id=acc.user.id, lab_id=body.lab_id, lesson_id=body.lesson_id, title=body.title or "Nuova conversazione")
     db.add(s)
     await db.commit()
     return session_out(s, acc.user.username)
@@ -120,13 +117,12 @@ class SelectionIn(BaseModel):
 
 
 class ScopeIn(BaseModel):
-    chapter_id: int | None = None
     file_id: int | None = None  # the lab file being looked at (a lab's conversation)
     page_id: int | None = None  # the page of the lesson asked about (a lesson's conversation)
     # the area of that page asked about: x0, y0, x1, y1 in page widths (as the ink), from the top-left corner
     region: list[float] | None = Field(None, min_length=4, max_length=4)
     selection: SelectionIn | None = None
-    mode: Literal["ask", "edit", "explain", "review"] = "ask"
+    mode: Literal["ask", "edit", "explain"] = "ask"
 
 
 class MessageIn(BaseModel):
@@ -143,12 +139,12 @@ async def post_message(sid: int, body: MessageIn, db: AsyncSession = Depends(get
     except gate.GateRefused as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
     if _running(s) is not None:
-        where = "questa lezione" if s.lesson_id else "questo laboratorio" if s.lab_id else "questa materia"
+        where = "questa lezione" if s.lesson_id else "questo laboratorio"
         raise HTTPException(status_code=409, detail=f"L'assistente sta ancora lavorando su {where}")
     scope = body.scope.model_dump(exclude_none=True)
     if s.lesson_id:
-        # It only explains: no other mode, no chapter, file or source.
-        if scope.get("mode") in ("edit", "review"):
+        # It only explains: no other mode, no file.
+        if scope.get("mode") == "edit":
             raise HTTPException(status_code=422, detail="L'assistente della lezione spiega soltanto")
         scope = {k: v for k, v in scope.items() if k in ("page_id", "region", "mode")}
         if "region" in scope:
@@ -159,17 +155,9 @@ async def post_message(sid: int, body: MessageIn, db: AsyncSession = Depends(get
             page = await db.get(LessonPage, int(scope["page_id"]))
             if page is None or page.lesson_id != s.lesson_id:
                 raise HTTPException(status_code=404, detail="Not Found")
-    elif s.lab_id:
-        if scope.get("mode") == "review":
-            raise HTTPException(status_code=422, detail="La revisione è solo per il testo della materia")
-        scope.pop("chapter_id", None)
-        if scope.get("file_id"):
-            f = await db.get(LabFile, int(scope["file_id"]))
-            if f is None or f.lab_id != s.lab_id:
-                raise HTTPException(status_code=404, detail="Not Found")
-    elif scope.get("chapter_id"):
-        ch = await db.get(Chapter, int(scope["chapter_id"]))
-        if ch is None or ch.course_id != s.course_id:
+    elif scope.get("file_id"):
+        f = await db.get(LabFile, int(scope["file_id"]))
+        if f is None or f.lab_id != s.lab_id:
             raise HTTPException(status_code=404, detail="Not Found")
     msg = ChatMessage(session_id=s.id, role="user", content=body.content, scope=scope, status="sent")
     db.add(msg)
@@ -177,10 +165,10 @@ async def post_message(sid: int, body: MessageIn, db: AsyncSession = Depends(get
     reply = ChatMessage(session_id=s.id, role="assistant", content="", status="streaming", reply_to=msg.id)
     db.add(reply)
     s.updated_at = datetime.now(UTC)
-    if s.title in ("", "Nuova conversazione", "Review chat"):
+    if s.title in ("", "Nuova conversazione"):
         s.title = body.content[:80]
     await db.commit()
-    await (lesson_agent.start_turn if s.lesson_id else lab_agent.start_turn if s.lab_id else agent.start_turn)(s, msg, reply)
+    await (lesson_agent.start_turn if s.lesson_id else lab_agent.start_turn)(s, msg, reply)
     return {"message": message_out(msg), "reply": message_out(reply)}
 
 
@@ -238,23 +226,4 @@ async def undo_reply(rid: int, db: AsyncSession = Depends(get_db)) -> dict:
     s = await _session(db, m.session_id)
     if s.lesson_id:
         raise HTTPException(status_code=409, detail="niente da annullare")
-    return await (lab_agent.undo_turn if s.lab_id else agent.undo_turn)(db, m)
-
-
-@router.get("/courses/{course_id}/review/latest")
-async def latest_review(course_id: int, acc: Access = Depends(chat_access), db: AsyncSession = Depends(get_db)) -> dict:
-    """The newest review of the course's text among the user's conversations (an admin's: anybody's)."""
-    course = check(acc, await db.get(Course, course_id))
-    row = (
-        await db.execute(
-            select(ChatMessage)
-            .join(ChatSession, ChatSession.id == ChatMessage.session_id)
-            .where(ChatSession.course_id == course_id, ChatSession.lab_id.is_(None), ChatMessage.review.is_not(None), ChatMessage.status == "done",
-                   chats_visible(acc.user))
-            .order_by(ChatMessage.id.desc())
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    if row is None:
-        return {"review": None, "message_id": None, "at": None}
-    return {"review": row.review, "message_id": row.id, "at": row.created_at, "stale": course.updated_at > row.created_at}
+    return await lab_agent.undo_turn(db, m)

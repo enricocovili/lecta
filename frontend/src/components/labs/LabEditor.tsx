@@ -6,9 +6,9 @@ import { ApiError, api, del, fmtSize, get, patch, post, uploadRaw } from "../../
 import { isAdmin, type Role } from "../../lib/roles";
 import { Icon } from "../icons";
 import NotesField from "../lessons/NotesField";
-import { Markdown } from "../workspace/Markdown";
+import { Markdown } from "../assistant/Markdown";
 import { Confirm, Empty, Loading, Modal, toast, toastError, useLocalStorage } from "../ui";
-import type { ChangedFile, SelectionScope } from "../workspace/types";
+import type { ChangedFile, SelectionScope } from "../assistant/types";
 import LabAssistant from "./LabAssistant";
 import CodeView, { type Lines, type Mark, type Moved } from "./CodeView";
 import { MAX_FILE_BYTES, baseName, fileIcon, fromDrop, fromInput, tree, worthUploading, type Folder, type LabAccess, type LabData, type LabFile, type Picked } from "./files";

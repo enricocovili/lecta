@@ -1,11 +1,11 @@
 // The lab's assistant: the course's AI panel, on the lab. It knows the open file (and the lines picked with «Chiedi»), reads
-// the lab, the theory lesson and its chapter, changes the lab's text files and comments them when asked; one click undoes a turn.
+// the lab and the theory lesson, changes the lab's text files and comments them when asked; one click undoes a turn.
 import { useMemo } from "react";
-import AiPanel from "../workspace/AiPanel";
-import type { QuickAction, ScopeView } from "../workspace/Composer";
-import type { MessageCtx } from "../workspace/MessageView";
-import type { ChangedFile, Scope, SelectionScope } from "../workspace/types";
-import { useAssistant } from "../workspace/useAssistant";
+import AiPanel from "../assistant/AiPanel";
+import type { QuickAction, ScopeView } from "../assistant/Composer";
+import type { MessageCtx } from "../assistant/MessageView";
+import type { ChangedFile, Scope, SelectionScope } from "../assistant/types";
+import { useAssistant } from "../assistant/useAssistant";
 import type { LabData, LabFile } from "./files";
 
 const INTRO = {
@@ -46,12 +46,10 @@ export default function LabAssistant({
 }) {
   const assistant = useAssistant({ courseId: lab.lesson.course_id, labId: lab.id, onChange: (changed, final) => final && onChanged(changed) });
   const scope = useMemo<ScopeView | null>(
-    () => (openFile ? { chapterId: null, chapterLabel: openFile.path, selection, pinned: !!selection } : null),
+    () => (openFile ? { label: openFile.path, selection, pinned: !!selection } : null),
     [openFile, selection],
   );
   const ctx: MessageCtx = {
-    chapters: [],
-    onJump: () => undefined,
     onAsk: async (text, opts = {}) => {
       const s: Scope = opts.scope ?? { mode: opts.mode, file_id: openFile?.id ?? null, ...(selection && !opts.noScope ? { selection } : {}) };
       const ok = await assistant.send(text, s);

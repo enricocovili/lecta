@@ -8,8 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import Chapter, Course, Job
-from ..pipeline import agent
+from ..models import Course, Job
 from ..security.access import Access, access, can_write, jobs_readable, readable
 from ..services import jobs as jobs_svc
 from ..services import overview
@@ -20,7 +19,6 @@ router = APIRouter(dependencies=[Depends(access)])
 
 async def _courses(db: AsyncSession, acc: Access) -> list[dict]:
     states = await overview.course_states(db)
-    counts = dict((await db.execute(select(Chapter.course_id, func.count()).group_by(Chapter.course_id))).all())
     courses = (await db.execute(select(Course).where(readable(acc.user)).order_by(Course.name))).scalars().all()
     names = await usernames(db)
     return [
@@ -32,8 +30,6 @@ async def _courses(db: AsyncSession, acc: Access) -> list[dict]:
             "owner": names.get(c.owner_id),
             "can_write": can_write(acc.user, c),
             "updated_at": c.updated_at,
-            "chapter_count": counts.get(c.id, 0),
-            "ai_running": (agent.running_turn(c.id) is not None),
             **{k: v for k, v in states.get(c.id, {}).items() if k != "updated_at"},
         }
         for c in courses

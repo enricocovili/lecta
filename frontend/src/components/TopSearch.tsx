@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { get } from "../lib/api";
 import { Icon } from "./icons";
-import { courseText } from "../lib/links";
 
+/** `GET /api/search`: courses and lessons by title, and the pages whose notes match. */
 interface Result {
-  files: { course_id: number; course_name: string; path: string; chapter_id: number | null; chapter_title: string | null; snippet: string; line: number | null }[];
-  titles: { type: string; id: number; course_id?: number; title: string; course_name?: string }[];
+  titles: { type: "course" | "lesson"; id: number; course_id?: number; number?: number; title: string; course_name?: string }[];
+  notes: { course_id: number; course_name: string; lesson_id: number; number: number; title: string; page: number; snippet: string }[];
 }
+
+const titleHref = (t: Result["titles"][number]) => (t.type === "course" ? `/admin/courses/${t.id}` : `/admin/courses/${t.course_id}/lessons/${t.number}`);
 
 interface Hit {
   href: string;
@@ -18,16 +20,16 @@ function hits(r: Result): Hit[] {
   const out: Hit[] = [];
   for (const t of r.titles.slice(0, 5)) {
     out.push({
-      href: t.type === "course" ? `/admin/courses/${t.id}` : courseText(t.course_id!, { chapter: t.id }),
+      href: titleHref(t),
       title: t.title,
-      meta: t.type === "course" ? "Materia" : `Capitolo · ${t.course_name ?? ""}`,
+      meta: t.type === "course" ? "Materia" : `Lezione ${t.number} · ${t.course_name ?? ""}`,
     });
   }
-  for (const f of r.files.slice(0, 6)) {
+  for (const n of r.notes.slice(0, 6)) {
     out.push({
-      href: courseText(f.course_id, { chapter: f.chapter_id }),
-      title: f.chapter_title ?? f.path,
-      meta: `${f.course_name} · ${f.path}${f.line ? `:${f.line}` : ""}`,
+      href: `/admin/courses/${n.course_id}/lessons/${n.number}`,
+      title: n.title,
+      meta: `${n.course_name} · lezione ${n.number}, p. ${n.page}`,
     });
   }
   return out;

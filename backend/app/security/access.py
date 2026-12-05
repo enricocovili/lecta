@@ -122,7 +122,7 @@ def _access(request: Request, ctx: AuthContext) -> Access:
 
 
 async def access(request: Request, ctx: AuthContext = Depends(require_content), db: AsyncSession = Depends(get_db)) -> Access:
-    """The course's text (chapters, files, draft): the path's `{course_id}`."""
+    """The course: the path's `{course_id}`."""
     acc = _access(request, ctx)
     if "course_id" in request.path_params:
         check(acc, await db.get(Course, _param(request, "course_id")))

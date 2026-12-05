@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { get } from "../lib/api";
 import { Icon } from "./icons";
 import { Empty, ErrorBox, Loading } from "./ui";
-import { courseText } from "../lib/links";
 
+/** `GET /api/search`: courses and lessons by title, and the pages whose notes match. */
 interface Result {
-  files: { course_id: number; course_name: string; path: string; chapter_id: number | null; chapter_title: string | null; snippet: string; line: number | null }[];
-  titles: { type: string; id: number; course_id?: number; title: string; course_name?: string }[];
+  titles: { type: "course" | "lesson"; id: number; course_id?: number; number?: number; title: string; course_name?: string }[];
+  notes: { course_id: number; course_name: string; lesson_id: number; number: number; title: string; page: number; snippet: string }[];
 }
 
+const titleHref = (t: Result["titles"][number]) => (t.type === "course" ? `/admin/courses/${t.id}` : `/admin/courses/${t.course_id}/lessons/${t.number}`);
 
 /** The backend marks matches as <<term>>; fragments are joined with "...". */
 function Snippet({ text }: { text: string }) {
@@ -69,7 +70,7 @@ export default function AdminSearch() {
     timer.current = setTimeout(() => run(v), 350);
   };
 
-  const total = res ? res.titles.length + res.files.length : 0;
+  const total = res ? res.titles.length + res.notes.length : 0;
 
   return (
     <div className="sch-page">
@@ -91,7 +92,7 @@ export default function AdminSearch() {
           aria-label="Cerca negli appunti"
           value={q}
           onChange={(e) => onType(e.target.value)}
-          placeholder="Cerca negli appunti, nelle materie e nelle sorgenti"
+          placeholder="Cerca negli appunti, nelle materie e nelle lezioni"
           autoFocus
         />
         {loading ? <Icon name="loader" className="spin sch-form-busy" /> : null}
@@ -101,8 +102,7 @@ export default function AdminSearch() {
       </form>
       {!res && (
       <p className="sch-hint">
-        Ricerca full-text su tutti i sorgenti LaTeX, sui titoli di materie e capitoli e sui nomi dei file caricati. Prova per esempio{" "}
-        <code>teorema di Lagrange</code>, <code>"risposta all'impulso"</code> o <code>\todo</code>.
+        Cerca nei nomi delle materie, nei titoli delle lezioni e negli appunti scritti sulle pagine. Prova per esempio <code>teorema di Lagrange</code>.
       </p>
       )}
       <ErrorBox error={error} />
@@ -118,7 +118,7 @@ export default function AdminSearch() {
             <section>
               <div className="section-label">
                 <span>
-                  Materie e capitoli <span className="mono">· {res.titles.length}</span>
+                  Materie e lezioni <span className="mono">· {res.titles.length}</span>
                 </span>
               </div>
               <div className="card flush rows">
@@ -126,12 +126,12 @@ export default function AdminSearch() {
                   <a
                     key={`${t.type}${t.id}`}
                     className="sch-row"
-                    href={t.type === "course" ? `/admin/courses/${t.id}` : courseText(t.course_id!, { chapter: t.id })}
+                    href={titleHref(t)}
                   >
-                    <Icon name={t.type === "course" ? "folder" : "file-text"} />
+                    <Icon name={t.type === "course" ? "folder" : "notebook"} />
                     <span className="grow sch-row-main">
                       <span className={t.type === "course" ? "sch-course" : "sch-title"}>{t.title}</span>
-                      <span className="small muted">{t.type === "course" ? "Materia" : `Capitolo · ${t.course_name ?? ""}`}</span>
+                      <span className="small muted">{t.type === "course" ? "Materia" : `Lezione ${t.number} · ${t.course_name ?? ""}`}</span>
                     </span>
                     <Icon name="chevron-right" className="sch-chev" />
                   </a>
@@ -142,43 +142,34 @@ export default function AdminSearch() {
           <section>
             <div className="section-label">
               <span>
-                Nel testo <span className="mono">· {res.files.length}</span>
+                Negli appunti <span className="mono">· {res.notes.length}</span>
               </span>
             </div>
-            {res.files.length === 0 ? (
-              <div className="muted small">Nessuna corrispondenza nei sorgenti.</div>
+            {res.notes.length === 0 ? (
+              <div className="muted small">Nessuna corrispondenza negli appunti.</div>
             ) : (
               <div className="card flush rows">
-                {res.files.map((f) => (
-                  <a
-                    key={`${f.course_id}:${f.path}`}
-                    className="sch-hit"
-                    href={courseText(f.course_id, { chapter: f.chapter_id })}
-                  >
+                {res.notes.map((n) => (
+                  <a key={`${n.lesson_id}:${n.page}`} className="sch-hit" href={`/admin/courses/${n.course_id}/lessons/${n.number}`}>
                     <span className="sch-hit-head">
                       <span className="grow sch-row-main">
-                        <span className="sch-title">{f.chapter_title ?? f.path}</span>
+                        <span className="sch-title">{n.title}</span>
                         <span className="small muted sch-hit-meta">
-                          <Icon name="folder" /> {f.course_name}
+                          <Icon name="folder" /> {n.course_name}
                           <span className="faint">·</span>
-                          <span className="mono">
-                            {f.path}
-                            {f.line ? `:${f.line}` : ""}
-                          </span>
+                          <span>Lezione {n.number}</span>
                         </span>
                       </span>
                       <span className="sch-open">
                         Apri <Icon name="arrow-right" />
                       </span>
                     </span>
-                    {f.snippet && (
-                      <span className="sch-snippet">
-                        <span className="sch-ln mono" aria-label={f.line ? `riga ${f.line}` : undefined}>
-                          {f.line ?? "…"}
-                        </span>
-                        <Snippet text={f.snippet} />
+                    <span className="sch-snippet">
+                      <span className="sch-ln mono" aria-label={`pagina ${n.page}`}>
+                        p. {n.page}
                       </span>
-                    )}
+                      <Snippet text={n.snippet} />
+                    </span>
                   </a>
                 ))}
               </div>

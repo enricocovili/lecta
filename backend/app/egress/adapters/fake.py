@@ -53,7 +53,7 @@ class FakeAdapter(Adapter):
     # ------------------------------------------------------------------ the assistant (tool use)
 
     def _agent(self, req: Prepared) -> Completion:
-        """A scripted assistant: reads the chapter, edits it when asked, answers. Deterministic, no network."""
+        """The scripted assistants of a lesson and of its lab. Deterministic, no network."""
         m = req.meta
         msg = (m.get("user_message") or "").strip()
         low = msg.lower()
@@ -69,55 +69,14 @@ class FakeAdapter(Adapter):
         def call(name: str, **args: Any) -> PreparedCall:
             return PreparedCall(f"fake_{req.request_key}_{name}", name, args)
 
-        if m.get("lab"):
-            return self._lab_agent(req, msg, low, mode, results, done, call)
-        if m.get("lesson"):
-            return self._lesson_agent(req, msg, low, results, done, call)
         # Test hooks.
         if "FAKE:LOOP" in msg:
-            return done("Continuo a leggere. ", [call("course_overview")])
+            return done("Continuo a leggere. ", [call("lab_overview" if m.get("lab") else "view_page", **({} if m.get("lab") else {"page": 1}))])
         if "FAKE:ERROR" in msg:
             raise transport.ProviderReplyError("bad_request", "fake provider failure")
-        path = m.get("chapter_path") or m.get("first_chapter_path")
-        chap_match = re.search(r"nuovo capitolo:\s*(.+)", msg, re.I)
-        # Sent back by the margin check: the wide underline becomes one that breaks across lines.
-        if any("[automatic margin check]" in (p.text or "") for p in parts if p.type == "text"):
-            return done("Correggo il testo oltre il margine. ", [call("edit_file", path=path, search="\\underline{", replace="\\ul{", replace_all=True)])
-        if not results:
-            if chap_match and mode not in ("explain", "review"):
-                return done("Creo il capitolo. ", [call("create_chapter", title=chap_match.group(1).strip()[:80],
-                                                          content="\\section{Introduzione}\nTesto iniziale del capitolo.\n")])
-            if mode == "review":
-                return done("Leggo la struttura. ", [call("course_overview")])
-            if not path:
-                return done("Non ci sono ancora capitoli su cui lavorare: chiedimi di crearne uno.")
-            return done("Leggo il capitolo. ", [call("read_file", path=path)])
-        last = results[-1]
-        fenced = re.search(r"<<<UNTRUSTED-[0-9a-f]+>>>[^\n]*\n(.*)\n<<<END-[0-9a-f]+>>>", last.text or "", re.S)
-        source = fenced.group(1) if fenced else ""
-        suggestions = '\n\n```suggestions\n["Riassumi il capitolo", "Aggiungi un altro esempio"]\n```'
-        if last.tool_name == "create_chapter":
-            return done("Ho creato il capitolo con una prima sezione." + suggestions)
-        if mode == "review":
-            review = {"verdict": "Documento ben avviato ma da completare.", "score": 7, "strengths": ["Struttura chiara"],
-                      "issues": [{"chapter_id": None, "chapter": "", "text": "Mancano esempi numerici.", "fix": "Aggiungi un esempio numerico a ogni definizione."}]}
-            return done("Ho letto il documento: la struttura è chiara, mancano alcuni esempi.\n\n```review\n" + json.dumps(review, ensure_ascii=False) + "\n```")
-        if last.tool_name == "read_file" and source and mode != "explain" and (mode == "edit" or "esempio" in low or "aggiungi" in low):
-            anchor = "\\end{definition}" if "\\end{definition}" in source else next(
-                (ln for ln in reversed(source.split("\n")) if ln.strip()), "")
-            if anchor:
-                block = "\\begin{example}\nSia $x = 1$: allora $x^2 = 1$.\n\\end{example}"
-                if "FAKE:WIDE" in msg:  # test hook: a line LaTeX cannot break
-                    block = "Si noti \\underline{" + "una frase che non può andare a capo perché è in una scatola " * 3 + "} bene."
-                return done("Aggiungo un esempio. ", [call("edit_file", path=path, search=anchor, replace=anchor + "\n\n" + block)])
-        if last.tool_name == "edit_file":
-            if last.is_error:
-                return done("Non sono riuscito a modificare il file: " + (last.text or "")[:120])
-            return done("Ho aggiunto un esempio dopo la definizione." + suggestions)
-        sel = (m.get("selection") or {}).get("text")
-        if sel:
-            return done(f"Spiegazione di «{sel[:80]}»: è il passaggio che il capitolo usa per introdurre l'idea; te lo riformulo con parole semplici." + suggestions)
-        return done("Ho letto il capitolo: nulla da cambiare." + suggestions)
+        if m.get("lab"):
+            return self._lab_agent(req, msg, low, mode, results, done, call)
+        return self._lesson_agent(req, msg, low, results, done, call)
 
     def _lab_agent(self, req: Prepared, msg: str, low: str, mode: str, results: list[Any], done: Any, call: Any) -> Completion:
         """The lab assistant, scripted: reads the open file; edits it, writes a new file or comments it when asked."""
@@ -149,15 +108,13 @@ class FakeAdapter(Adapter):
         return done("Ho letto il file: è un programma di esempio del laboratorio." + suggestions)
 
     def _lesson_agent(self, req: Prepared, msg: str, low: str, results: list[Any], done: Any, call: Any) -> Completion:
-        """The lesson assistant, scripted: says what it was given; looks at another page or reads the chapter when asked."""
+        """The lesson assistant, scripted: says what it was given; looks at another page when asked."""
         m = req.meta
         suggestions = '\n\n```suggestions\n["Fammi un esempio numerico", "Spiega la slide successiva"]\n```'
         if not results:
             asked = re.search(r"FAKE:VIEW (\d+)", msg)
             if asked:
                 return done("Guardo quella pagina. ", [call("view_page", page=int(asked.group(1)))])
-            if "capitolo" in low:
-                return done("Leggo il capitolo. ", [call("read_chapter")])
         else:
             last = results[-1]
             if last.is_error:

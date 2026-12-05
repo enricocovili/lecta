@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import config
 from ..db import get_db
-from ..models import Chapter, Course, Lab, LabComment, LabFile, Lesson
+from ..models import Course, Lab, LabComment, LabFile, Lesson
 from ..security.access import Access, can_write, private_access
 from ..services import blobs
 from ..services import labs as lb
@@ -74,12 +74,11 @@ async def lab_out(db: AsyncSession, lab: Lab, acc: Access | None = None) -> dict
     (its lesson's course's owner, an admin), else the editor only shows it."""
     lesson = await _lesson(db, lab.lesson_id)
     course = await db.get(Course, lesson.course_id)
-    chapter = await db.get(Chapter, lesson.chapter_id) if lesson.chapter_id else None
     out = {
         "id": lab.id, "notes": lab.notes, "notes_version": lab.notes_version, "created_at": lab.created_at, "updated_at": lab.updated_at,
         "lesson": {
             "id": lesson.id, "number": lesson.number, "title": lesson.title, "course_id": lesson.course_id,
-            "course_name": course.name if course else "", "chapter": {"id": chapter.id, "title": chapter.title} if chapter else None,
+            "course_name": course.name if course else "",
         },
         "files": [file_out(f) for f in await _files(db, lab.id)],
         "comments": [comment_out(c) for c in await _comments(db, lab.id)],

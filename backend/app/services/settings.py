@@ -6,7 +6,7 @@ so adding a field later never breaks an existing installation.
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 from sqlalchemy.dialects.postgresql import insert
@@ -17,18 +17,6 @@ from ..models import Setting
 
 class SiteSettings(BaseModel):
     title: str = "Lecta"  # the app's name, in the pages' titles
-
-
-class LatexSettings(BaseModel):
-    engine: Literal["pdflatex", "xelatex", "lualatex"] = "pdflatex"
-    timeout_s: int = Field(120, ge=10, le=1800)
-    # After an import, AI fixes allowed when the new chapter doesn't compile (0 = no check at all).
-    autofix_iterations: int = Field(1, ge=0, le=3)
-    auto_compile_on_save: bool = False
-
-
-class TemplateSettings(BaseModel):
-    preamble: str | None = None  # None = shipped default (services/templates.py)
 
 
 class UploadSettings(BaseModel):
@@ -65,8 +53,6 @@ class AISettings(BaseModel):
 
 SECTIONS: dict[str, type[BaseModel]] = {
     "site": SiteSettings,
-    "latex": LatexSettings,
-    "template": TemplateSettings,
     "uploads": UploadSettings,
     "roles": RoleSettings,
     "ai": AISettings,

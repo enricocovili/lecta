@@ -169,7 +169,7 @@ export function JobsList() {
       {loading && !data ? (
         <Loading />
       ) : shown.length === 0 ? (
-        <Empty icon="activity">{filter ? "Nessuna attività con questo stato." : "Ancora nessuna attività. Prendi appunti a lezione e aggiungili al testo per cominciare."}</Empty>
+        <Empty icon="activity">{filter ? "Nessuna attività con questo stato." : "Ancora nessuna attività."}</Empty>
       ) : (
         <div className="card flush">
           <div className="rows">

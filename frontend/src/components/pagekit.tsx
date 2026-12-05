@@ -11,16 +11,12 @@ export interface CourseState {
   name: string;
   slug: string;
   updated_at: string;
-  chapter_count: number;
   status: "ok" | "wip" | "working" | "error" | string;
   reason: string | null;
   active_job: { id: number; kind: string; title: string; status: string; progress: number; progress_text: string } | null;
-  last_build: { id: number; status: string; at: string; errors: number; first_error: { file: string | null; line: number | null; message: string; chapter_id?: number; chapter_title?: string } | null } | null;
   failed_job?: { id: number; title: string; error: string | null };
   /** whether the user may change the course (its owner, an admin) */
   can_write?: boolean;
-  /** the assistant is working on the course right now */
-  ai_running?: boolean;
 }
 
 export function useCourseStates() {
@@ -48,14 +44,9 @@ export function fmtUpdated(value: string | null | undefined): string {
   return "il " + d.toLocaleDateString("it-IT", { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
 }
 
-/** One-line state of a course for cards and headers ("Errore di compilazione · Memoria virtuale, riga 11"). */
+/** One-line state of a course for cards and headers ("Attività non riuscita: …"). */
 export function courseStateText(st: CourseState | undefined): { text: string; tone: Tone } | null {
   if (!st) return null;
-  if (st.status === "error" && st.reason === "compile") {
-    const fe = st.last_build?.first_error;
-    const where = fe ? [fe.chapter_title ?? fe.file, fe.line ? `riga ${fe.line}` : ""].filter(Boolean).join(", ") : "";
-    return { text: `Errore di compilazione${where ? ` · ${where}` : ""}`, tone: "danger" };
-  }
   if (st.status === "error" && st.failed_job) return { text: `Attività non riuscita: ${st.failed_job.error ?? st.failed_job.title}`, tone: "danger" };
   if (st.status === "working" && st.active_job) {
     const s = jobStage(st.active_job);

@@ -591,103 +591,11 @@ a.pg-row-title:hover {
   gap: 0.5rem;
   flex-wrap: wrap;
 }
-.co-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 1.75rem;
-  align-items: start;
-}
-.co-grid.one {
-  grid-template-columns: minmax(0, 1fr);
-}
-.co-grid .section-label .link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 500;
-}
-.co-chapter {
-  color: var(--fg);
-}
-.co-chapter:hover {
-  background: var(--bg-hover);
-  text-decoration: none;
-}
-.co-num {
-  width: 1.6rem;
-  flex: none;
-  text-align: right;
-}
-.co-review {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 44rem;
-  margin-bottom: 1.25rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: var(--radius);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--fg);
-  min-width: 0;
-}
-.co-review:hover {
-  text-decoration: none;
-  border-color: var(--border-strong);
-}
-.co-review.none {
-  color: var(--fg-muted);
-  font-size: 0.9rem;
-  border-style: dashed;
-}
-.co-review.stale .co-score {
-  opacity: 0.55;
-}
-.co-score {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2.5px solid var(--warn);
-  font-family: var(--serif);
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-.co-score.ok {
-  border-color: var(--ok);
-}
-.co-score.danger {
-  border-color: var(--danger);
-}
-.co-review-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.co-review-verdict {
-  font-size: 0.92rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 @media (max-width: 900px) {
-  .co-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .co-actions {
     width: 100%;
   }
   /* «Scarica ▾» sits near the left edge once the actions wrap: its menu opens rightwards. */
-  .co-dl-pop {
-    left: 0;
-    right: auto;
-  }
 }
-.co-grid + section {
-  margin-top: 2.25rem;
-}
+

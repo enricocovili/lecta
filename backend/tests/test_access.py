@@ -28,7 +28,6 @@ VIEWER = """
     GET    /api/courses
     GET    /api/courses/{course_id}
     GET    /api/tree
-    GET    /api/courses/{course_id}/chapters/{chapter_id}
     GET    /api/dashboard
     GET    /api/dashboard/counts
     GET    /api/jobs
@@ -37,22 +36,10 @@ VIEWER = """
     GET    /api/jobs/{job_id}/logs.txt
     GET    /api/jobs/{job_id}/problems
     GET    /api/jobs/{job_id}/events
-    GET    /api/courses/{course_id}/files
-    GET    /api/courses/{course_id}/files/content
-    GET    /api/courses/{course_id}/files/raw
-    GET    /api/courses/{course_id}/builds/latest
-    GET    /api/courses/{course_id}/builds/{build_id}/log
-    GET    /api/courses/{course_id}/pdf
     GET    /api/chat/sessions
     GET    /api/chat/sessions/{sid}
     GET    /api/chat/replies/{rid}/events
-    GET    /api/courses/{course_id}/review/latest
     GET    /api/search
-    GET    /api/export
-    GET    /api/courses/{course_id}/chapters/{chapter_id}/draft
-    GET    /api/courses/{course_id}/draft
-    GET    /api/courses/{course_id}/draft/svg/{name}
-    GET    /api/courses/{course_id}/source.zip
     GET    /api/lessons
     GET    /api/lessons/{lesson_id}
     GET    /api/courses/{course_id}/lessons/{number}
@@ -75,27 +62,15 @@ EDITOR = """
     POST   /api/courses
     PATCH  /api/courses/{course_id}
     POST   /api/courses/{course_id}/delete
-    POST   /api/courses/{course_id}/chapters
-    PATCH  /api/courses/{course_id}/chapters/{chapter_id}
-    DELETE /api/courses/{course_id}/chapters/{chapter_id}
-    POST   /api/courses/{course_id}/chapters/reorder
     POST   /api/jobs/{job_id}/cancel
     POST   /api/jobs/{job_id}/retry
     DELETE /api/jobs/{job_id}
     POST   /api/jobs/delete
-    PUT    /api/courses/{course_id}/files/content
-    POST   /api/courses/{course_id}/files
-    POST   /api/courses/{course_id}/files/rename
-    POST   /api/courses/{course_id}/files/delete
-    POST   /api/courses/{course_id}/files/upload
-    POST   /api/courses/{course_id}/compile
-    POST   /api/courses/{course_id}/synctex
     POST   /api/chat/sessions
     DELETE /api/chat/sessions/{sid}
     POST   /api/chat/sessions/{sid}/messages
     POST   /api/chat/replies/{rid}/cancel
     POST   /api/chat/replies/{rid}/undo
-    PUT    /api/courses/{course_id}/chapters/{chapter_id}/block
     POST   /api/lessons
     PATCH  /api/lessons/{lesson_id}
     DELETE /api/lessons/{lesson_id}
@@ -116,7 +91,6 @@ EDITOR = """
     DELETE /api/lessons/{lesson_id}/lab/files/{file_id}
     PUT    /api/lessons/{lesson_id}/lab/comments/{comment_id}
     DELETE /api/lessons/{lesson_id}/lab/comments/{comment_id}
-    GET    /api/settings/template/effective
 """
 
 ADMIN = """
@@ -124,7 +98,6 @@ ADMIN = """
     POST   /api/diag/upload
     POST   /api/diag/jobs/demo
     GET    /api/settings
-    POST   /api/settings/template/reset
     GET    /api/settings/{section}
     PUT    /api/settings/{section}
     GET    /api/providers/types

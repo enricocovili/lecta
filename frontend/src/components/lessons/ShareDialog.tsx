@@ -13,7 +13,7 @@ interface Share {
 
 const MODES: { mode: Share["mode"]; icon: string; title: string; text: string }[] = [
   { mode: "read", icon: "eye", title: "Sola lettura", text: "Chi ha il link vede slide, appunti e scritte, e li segue mentre scrivi. Non può cambiare nulla." },
-  { mode: "write", icon: "pencil", title: "Può modificare", text: "Chi ha il link scrive appunti e disegna come te, nella stessa lezione. Non può eliminarla né generare il testo." },
+  { mode: "write", icon: "pencil", title: "Può modificare", text: "Chi ha il link scrive appunti e disegna come te, nella stessa lezione. Non può eliminarla." },
 ];
 
 export const shareUrl = (token: string) => `${location.origin}/s/${token}`;

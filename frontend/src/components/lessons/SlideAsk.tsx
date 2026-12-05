@@ -4,9 +4,9 @@
 // On a slide marked «non capita» the popup asks for its explanation by itself.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../icons";
-import MessageView, { type MessageCtx } from "../workspace/MessageView";
-import type { Scope } from "../workspace/types";
-import { useAssistant } from "../workspace/useAssistant";
+import MessageView, { type MessageCtx } from "../assistant/MessageView";
+import type { Scope } from "../assistant/types";
+import { useAssistant } from "../assistant/useAssistant";
 import type { Rect } from "./ink";
 
 const QUICK = [
@@ -84,8 +84,6 @@ export default function SlideAsk({
     if (!(await ask(q))) setText(q);
   };
   const ctx: MessageCtx = {
-    chapters: [],
-    onJump: () => undefined,
     onAsk: (t, opts = {}) => ask(t, opts.scope),
     onUndo: assistant.undo,
     onKeep: (m) => onKeep(m.content),

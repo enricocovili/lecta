@@ -1630,34 +1630,6 @@ table.table {
   min-height: 0;
   min-width: 0;
 }
-.pane-head {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-  font-size: 0.88rem;
-  min-height: 44px;
-  flex-wrap: wrap;
-}
-.pane-body {
-  flex: 1;
-  overflow: auto;
-  min-height: 0;
-}
-.pdf-view {
-  background: var(--bg-sunken);
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-}
-.pdf-view canvas {
-  background: #fff;
-  max-width: 100%;
-  height: auto !important;
-}
 .pdf-page {
   position: relative;
   box-shadow: var(--shadow);

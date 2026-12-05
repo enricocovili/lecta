@@ -5,8 +5,6 @@ import { backendGet } from "../../../../lib/server";
 const id = Number(Astro.params.id);
 const r = await backendGet<{ name: string }>(Astro, `/api/courses/${id}`);
 if (!r.data) return Astro.rewrite("/404");
-// Links made before the overview existed (?chapter, ?chat, ?ask) wanted the text.
-if (Astro.url.search) return Astro.redirect(`/admin/courses/${id}/testo${Astro.url.search}`);
 ---
 <Admin title={r.data.name} crumbs={[{ label: "Materie", href: "/admin" }, { label: r.data.name }]}>
   <CourseOverview client:load courseId={id} role={Astro.locals.auth.role} userId={Astro.locals.auth.user_id} />

@@ -4,7 +4,6 @@ import AccountSettings from "./settings/AccountSettings";
 import AiSettings from "./settings/AiSettings";
 import BackupSettings from "./settings/BackupSettings";
 import { UploadSettings } from "./settings/UploadSettings";
-import LatexSettings from "./settings/LatexSettings";
 import ModelsSettings from "./settings/ModelsSettings";
 import PromptsSettings from "./settings/PromptsSettings";
 import ProvidersSettings from "./settings/ProvidersSettings";
@@ -22,9 +21,8 @@ const SECTIONS = [
   { key: "models", label: "Modelli", icon: "layers", sub: "Quale provider e modello usare per ogni ruolo.", admin: true },
   { key: "prompts", label: "Prompt", icon: "message", sub: "Le istruzioni di sistema, modificabili e con cronologia delle versioni.", admin: true },
   { key: "ai", label: "AI e costi", icon: "coins", sub: "Limiti delle richieste, costi e registro delle chiamate.", admin: true },
-  { key: "latex", label: "LaTeX", icon: "code", sub: "Compilazione e preambolo condiviso.", admin: true },
   { key: "uploads", label: "File", icon: "upload", sub: "Limiti delle slide caricate nelle lezioni.", admin: true },
-  { key: "backup", label: "Backup", icon: "archive", sub: "Esportazione e backup completo." },
+  { key: "backup", label: "Backup", icon: "archive", sub: "Backup completo e ripristino.", admin: true },
 ] as const;
 type Section = (typeof SECTIONS)[number]["key"];
 
@@ -52,7 +50,7 @@ export default function SettingsPage({ role, hasPassword }: { role?: Role; hasPa
   };
   const cur = sections.find((s) => s.key === tab)!;
   const sub =
-    cur.key === "account" && !hasPassword ? "Password, passkey e sessioni attive." : cur.key === "backup" && !isAdmin(role) ? "Esportazione delle materie." : cur.sub;
+    cur.key === "account" && !hasPassword ? "Password, passkey e sessioni attive." : cur.sub;
   return (
     <div className="set-page">
       <div className="page-head">
@@ -79,9 +77,8 @@ export default function SettingsPage({ role, hasPassword }: { role?: Role; hasPa
           {tab === "models" && <ModelsSettings />}
           {tab === "prompts" && <PromptsSettings />}
           {tab === "ai" && <AiSettings />}
-          {tab === "latex" && <LatexSettings />}
           {tab === "uploads" && <UploadSettings />}
-          {tab === "backup" && <BackupSettings full={isAdmin(role)} />}
+          {tab === "backup" && <BackupSettings />}
         </div>
       </div>
     </div>

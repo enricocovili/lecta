@@ -109,7 +109,7 @@ async def test_a_user_with_courses_is_deleted_after_handing_them_over(app, admin
     ed = await signed_in(app, "usr-ed", "editor")
     heir = await signed_in(app, "usr-heir", "editor")
     await ensure_user("usr-read", "viewer")
-    course = (await ed.post("/api/courses", json={"name": "Corso di usr-ed", "chapters": ["Uno"]})).json()
+    course = (await ed.post("/api/courses", json={"name": "Corso di usr-ed"})).json()
     uid = await user_id("usr-ed")
     r = await admin.delete(f"/api/users/{uid}")
     assert r.status_code == 409 and "materie" in r.json()["detail"]
@@ -124,10 +124,10 @@ async def test_a_user_with_courses_is_deleted_after_handing_them_over(app, admin
     assert not (await ed.get("/api/auth/me")).json()["authenticated"]
     assert all(u["username"] != "usr-ed" for u in (await admin.get("/api/users")).json())
     assert (await admin.delete(f"/api/users/{uid}")).status_code == 404
-    # The course is the heir's now, with its text.
+    # The course is the heir's now.
     await login(heir, "usr-heir")
     got = (await heir.get(f"/api/courses/{course['id']}")).json()
-    assert got["owner_id"] == await user_id("usr-heir") and [c["title"] for c in got["chapters"]] == ["Uno"]
+    assert got["owner_id"] == await user_id("usr-heir") and got["name"] == "Corso di usr-ed"
     assert (await heir.patch(f"/api/courses/{course['id']}", json={"name": "Corso ereditato"})).status_code == 200
     # Without courses, no heir is needed.
     await ensure_user("usr-empty", "editor")

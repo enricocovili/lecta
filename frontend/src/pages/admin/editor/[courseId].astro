@@ -1,6 +1,0 @@
----
-// The LaTeX editor is gone: the text of the course replaces it.
-const id = Number(Astro.params.courseId);
-const chat = Astro.url.searchParams.get("chat");
-return Astro.redirect(`/admin/courses/${id}/testo${chat ? "?chat=1" : ""}`);
----

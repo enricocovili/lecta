@@ -113,7 +113,7 @@ export default function ModelsSettings() {
           Puoi scegliere solo provider attivi. La riserva si usa quando il principale non risponde o dà errore.
         </p>
         <p className="set-help set-pad">
-          L’assistente AI usa degli strumenti (legge e modifica i file del corso): serve un modello che li supporti, per esempio Claude, GPT-4 o superiore, Gemini.
+          L’assistente AI usa degli strumenti (legge le slide e le note della lezione, modifica i file del laboratorio): serve un modello che li supporti, per esempio Claude, GPT-4 o superiore, Gemini.
         </p>
         <div className="set-roles">
           <div className="set-roles-head" aria-hidden="true">

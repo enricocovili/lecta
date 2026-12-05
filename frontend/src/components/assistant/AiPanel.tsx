@@ -1,18 +1,13 @@
-// The AI panel: the conversation of the course (replies streamed live), what the assistant is doing,
-// what it changed (with Annulla), the review card, and the composer.
+// The AI panel of a lab: the conversation (replies streamed live), what the assistant is doing,
+// what it changed (with Annulla), and the composer.
 import { useEffect, useRef } from "react";
 import { fmtWhen } from "../ui";
 import { Icon } from "../icons";
-import Composer, { QUICK_ACTIONS, type QuickAction, type ScopeView } from "./Composer";
+import Composer, { type QuickAction, type ScopeView } from "./Composer";
 import Pop from "./Pop";
 import MessageView, { type MessageCtx } from "./MessageView";
 import type { Assistant } from "./useAssistant";
 import type { Mode } from "./types";
-
-const DOC_INTRO = {
-  title: "Lavora sul documento",
-  text: "L’assistente conosce tutto il corso: i suoi capitoli. Seleziona un pezzo di testo nella bozza per chiedere una spiegazione o una modifica, oppure scrivi qui sotto. Le modifiche sono immediate e puoi annullarle con un clic.",
-};
 
 export default function AiPanel({
   assistant,
@@ -23,8 +18,8 @@ export default function AiPanel({
   prefill,
   onClearScope,
   onClose,
-  intro = DOC_INTRO,
-  quick = QUICK_ACTIONS,
+  intro,
+  quick,
 }: {
   assistant: Assistant;
   ctx: MessageCtx;
@@ -34,11 +29,10 @@ export default function AiPanel({
   focusNonce: number;
   prefill: { nonce: number; text: string } | null;
   onClearScope: () => void;
-  /** Absent on phones, where the tab bar switches between the document and the assistant. */
   onClose?: () => void;
-  /** what the empty conversation says, and the quick actions (the course's text by default; the lab has its own) */
-  intro?: { title: string; text: string };
-  quick?: QuickAction[];
+  /** what the empty conversation says, and the quick actions */
+  intro: { title: string; text: string };
+  quick: QuickAction[];
 }) {
   const { messages, loading, busy, sessions, sessionId } = assistant;
   const list = useRef<HTMLDivElement>(null);
@@ -61,7 +55,7 @@ export default function AiPanel({
   const empty = !loading && messages.length === 0;
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
   // only the latest turn that changed something can be undone
-  const lastChange = [...messages].reverse().find((m) => m.role === "assistant" && m.change && m.change.files.length + (m.change.chapters?.length ?? 0) > 0);
+  const lastChange = [...messages].reverse().find((m) => m.role === "assistant" && m.change && m.change.files.length > 0);
 
   return (
     <aside className="ai" data-testid="ai-panel" aria-label="Assistente AI">

@@ -1,34 +1,24 @@
 // The message box of the assistant: multi-line, Enter to send, the scope pill and the quick actions.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "../icons";
-import { selectionLabel } from "./selection";
 import type { Mode, SelectionScope } from "./types";
 
 export interface ScopeView {
-  chapterId: number | null;
-  chapterLabel: string | null;
-  chapterTitle?: string;
+  /** what the question is about (the lab's open file) */
+  label: string | null;
   selection: SelectionScope | null;
-  /** The chat was opened from the selection menu: what the user is expected to write. */
-  intent?: "explain" | "fix" | null;
-  /** Removing it: the selection was picked by hand (true) or it is just the chapter being read (false). */
+  /** Removing it: the selection was picked by hand (true) or it is just the file being read (false). */
   pinned: boolean;
+}
+
+function selectionLabel(sel: SelectionScope): string {
+  const n = sel.to_line ? sel.to_line - sel.from_line + 1 : sel.text.split("\n").filter((l) => l.trim()).length || 1;
+  return `selezione di ${n} ${n === 1 ? "riga" : "righe"}`;
 }
 
 export type QuickAction = { label: string; text: string; mode: Mode };
 
-export const QUICK_ACTIONS: QuickAction[] = [
-  { label: "Riassumi il capitolo", text: "Riassumi il capitolo in pochi punti chiari, per un ripasso veloce.", mode: "explain" },
-  { label: "Trova lacune", text: "Dimmi cosa manca nel testo o è trattato in modo incompleto.", mode: "explain" },
-  { label: "Migliora la struttura", text: "Migliora la struttura: ordine degli argomenti, titoli delle sezioni e passaggi tra un punto e l'altro.", mode: "edit" },
-  { label: "Aggiungi esempi", text: "Aggiungi esempi svolti nei punti in cui aiutano a capire.", mode: "edit" },
-];
-
-const PLACEHOLDER: Record<string, string> = {
-  "": "Chiedi qualcosa o descrivi una modifica…",
-  explain: "Cosa non ti è chiaro di questo passaggio?",
-  fix: "Cosa c’è da correggere in questo passaggio?",
-};
+const PLACEHOLDER = "Chiedi qualcosa o descrivi una modifica…";
 
 export default function Composer({
   busy,
@@ -36,7 +26,7 @@ export default function Composer({
   focusNonce,
   prefill,
   showQuick,
-  quick = QUICK_ACTIONS,
+  quick,
   onSend,
   onStop,
   onClearScope,
@@ -46,7 +36,7 @@ export default function Composer({
   focusNonce: number;
   prefill: { nonce: number; text: string } | null;
   showQuick: boolean;
-  quick?: QuickAction[];
+  quick: QuickAction[];
   onSend: (text: string, mode?: Mode) => Promise<boolean> | boolean;
   onStop: () => void;
   onClearScope: () => void;
@@ -95,12 +85,12 @@ export default function Composer({
           ))}
         </div>
       )}
-      {scope && (scope.chapterLabel || scope.selection) && (
+      {scope && (scope.label || scope.selection) && (
         <div className="ai-scope-row">
-          <span className="ai-scope-pill" title={scope.chapterTitle}>
+          <span className="ai-scope-pill">
             <Icon name={scope.selection ? "pencil" : "file-text"} />
             <span className="ai-scope-text">
-              {scope.chapterLabel}
+              {scope.label}
               {scope.selection && <> · {selectionLabel(scope.selection)}</>}
             </span>
             <button type="button" className="ai-scope-x" onClick={onClearScope} aria-label="Togli il contesto">
@@ -116,7 +106,7 @@ export default function Composer({
           aria-label="Scrivi all’assistente"
           rows={1}
           value={text}
-          placeholder={busy ? "L’assistente sta lavorando…" : PLACEHOLDER[scope?.selection ? (scope.intent ?? "") : ""] ?? PLACEHOLDER[""]}
+          placeholder={busy ? "L’assistente sta lavorando…" : PLACEHOLDER}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

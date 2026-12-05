@@ -41,10 +41,8 @@ services:
         condition: service_healthy
     volumes:
       - app-data:/data
-      - latex-work:/latex-work
-      - latex-sock:/run/lecta
       - secrets:/secrets:ro
-    # internal: db, frontend, compile socket; egress: AI providers (via the privacy gate only)
+    # internal: db, frontend; egress: AI providers (via the privacy gate only)
     networks: [internal, egress]
     healthcheck:
       test: ["CMD", "python", "/app/scripts/healthcheck.py", "backend"]
@@ -64,8 +62,6 @@ services:
         condition: service_started
     volumes:
       - app-data:/data
-      - latex-work:/latex-work
-      - latex-sock:/run/lecta
       - secrets:/secrets:ro
     networks: [internal, egress]
     healthcheck:
@@ -74,29 +70,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
-
-  latex:
-    build: ./latex
-    image: lecta-latex:local
-    <<: *hardening
-    # No network at all: requests arrive over a unix socket in `latex-sock`.
-    network_mode: none
-    read_only: true
-    cap_drop: [ALL]
-    tmpfs:
-      - /tmp:size=1g,mode=1777
-    volumes:
-      - latex-work:/latex-work
-      - latex-sock:/run/lecta
-    cpus: 2
-    mem_limit: 2560m
-    pids_limit: 256
-    healthcheck:
-      test: ["CMD", "python3", "/app/healthcheck.py"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
 
   lecta-frontend:
     build: ./frontend
@@ -128,6 +101,4 @@ networks:
 volumes:
   db-data:
   app-data:
-  latex-work:
-  latex-sock:
   secrets:
