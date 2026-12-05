@@ -85,3 +85,25 @@ something is. A classmate's `appunti.md` already in the folder is a conflict the
 
 On Forgejo, the webhook needs Lecta's host in `[webhook] ALLOWED_HOST_LIST` (Forgejo refuses private addresses by
 default), e.g. `FORGEJO__webhook__ALLOWED_HOST_LIST: lecta-frontend`.
+
+## Deploying it next to Forgejo
+
+The backend has no internet on `internal` and reaches only AI providers on `egress`, so it gets a third network shared
+with Forgejo, internal too:
+
+```yaml
+# Forgejo's compose: networks: [webnet, git]  …  git: {name: forgejo-git, internal: true}
+#   and FORGEJO__webhook__ALLOWED_HOST_LIST: lecta-frontend
+# Lecta's compose:
+  backend:
+    networks: [internal, egress, forgejo-git]
+networks:
+  forgejo-git:
+    external: true
+```
+
+Forgejo sends the webhook to `lecta-frontend` over `webnet` (both are on it for the reverse proxy). On Forgejo, make a
+bot user for Lecta (e.g. `lecta`), an organisation for the courses' repositories with the bot in its Owners team, and a
+token of the bot with the scopes `write:repository`, `write:organization` and `read:user`; then fill Settings →
+Repository Git (`http://forgejo:3000`, the public address, the organisation, the token, `http://lecta-frontend:4321`).
+Classmates get Forgejo accounts and are added to the repositories (or to a team of the organisation) as collaborators.

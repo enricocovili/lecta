@@ -26,11 +26,12 @@ reasoning behind every change since.
 | service            | what it does | networks |
 |--------------------|--------------|----------|
 | `lecta-frontend` | Node server: Astro SSR + React islands, streaming `/api` proxy (HTTP, SSE, WebSocket, large uploads) | internal, webnet |
-| `backend`          | FastAPI: auth, API, chat streaming | internal, egress |
+| `backend`          | FastAPI: auth, API, chat streaming, the courses' repositories on Forgejo ([REPOSITORY.md](REPOSITORY.md)) | internal, egress, (forgejo-git) |
 | `db`               | PostgreSQL 17 + pgvector | internal |
 
 `internal` has no internet access. `egress` is used only by the backend to reach the AI providers you configure
-(all calls go through `backend/app/egress/gate.py`).
+(all calls go through `backend/app/egress/gate.py`). `forgejo-git` (optional, internal) is shared with a Forgejo on the same host: the backend
+reaches it at `http://forgejo:3000` to send lessons and import new ones.
 
 ## Boundaries
 
