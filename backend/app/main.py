@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import appsecrets
-from .api import auth, courses, dashboard, diag, jobs, public
+from .api import auth, courses, dashboard, diag, public
 from .config import config
 from .security.guard import PrivateGuard, SecurityHeaders
 
@@ -25,6 +25,9 @@ async def lifespan(_app: FastAPI):
     async with SessionLocal() as db:
         if not await admin_exists(db):
             log.warning("No admin account yet. Open the site and use setup code: %s", secrets["setup_code"])
+    from .pipeline import maintenance
+
+    await maintenance.run()
     yield
 
 
@@ -41,7 +44,7 @@ def create_app() -> FastAPI:
     async def health() -> dict:
         return {"ok": True}
 
-    for module in (public, auth, courses, dashboard, jobs, diag):
+    for module in (public, auth, courses, dashboard, diag):
         app.include_router(module.router, prefix="/api")
 
     from .api import extra_routers

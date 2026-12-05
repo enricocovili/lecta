@@ -51,26 +51,6 @@ services:
       retries: 5
       start_period: 40s
 
-  worker:
-    image: lecta-app:local
-    <<: *hardening
-    command: ["worker"]
-    depends_on:
-      db:
-        condition: service_healthy
-      backend:
-        condition: service_started
-    volumes:
-      - app-data:/data
-      - secrets:/secrets:ro
-    networks: [internal, egress]
-    healthcheck:
-      test: ["CMD", "python", "/app/scripts/healthcheck.py", "worker"]
-      interval: 20s
-      timeout: 5s
-      retries: 5
-      start_period: 60s
-
   lecta-frontend:
     build: ./frontend
     image: lecta-frontend:local

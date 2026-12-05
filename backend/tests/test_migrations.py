@@ -176,3 +176,22 @@ def test_the_study_text_goes_and_the_lessons_stay(scratch_db):  # noqa: F811
     assert dict(run(dsn, "SELECT chapter_id FROM lessons")[0]) == {"chapter_id": None}
     upgrade_to("head")
     assert run(dsn, tables)[0]["n"] == 0
+
+
+def test_the_job_queue_goes_and_the_cost_log_stays(scratch_db):  # noqa: F811
+    dsn, upgrade_to = scratch_db
+    tables = "SELECT count(*) AS n FROM information_schema.tables WHERE table_name IN ('jobs', 'job_logs', 'job_steps')"
+    upgrade_to("0039")
+    (job,) = run(dsn, "INSERT INTO jobs (kind, title, status) VALUES ('demo.sleep', 'x', 'succeeded') RETURNING id")
+    run(dsn, "INSERT INTO job_logs (job_id, level, message) VALUES ($1, 'info', 'ok')", job["id"])
+    run(dsn, "INSERT INTO job_steps (job_id, key, result) VALUES ($1, 'a', '1')", job["id"])
+    run(dsn, """INSERT INTO audit_log (provider_name, provider_type, model, status, tokens_in, tokens_out, cost_usd, duration_ms, job_id)
+        VALUES ('p', 'fake', 'm', 'ok', 1, 1, 0.5, 1, $1)""", job["id"])
+    upgrade_to("0040")
+    assert run(dsn, tables)[0]["n"] == 0
+    assert dict(run(dsn, "SELECT job_id, cost_usd FROM audit_log")[0]) == {"job_id": job["id"], "cost_usd": 0.5}
+    command.downgrade(AlembicConfig(ALEMBIC_INI), "0039")
+    assert run(dsn, tables)[0]["n"] == 3
+    assert run(dsn, "SELECT count(*) AS n FROM jobs")[0]["n"] == 0
+    upgrade_to("head")
+    assert run(dsn, tables)[0]["n"] == 0

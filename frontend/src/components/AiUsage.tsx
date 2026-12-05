@@ -19,7 +19,6 @@ interface Row {
   tokens_out: number;
   cost_usd: number;
   duration_ms: number;
-  job_id: number | null;
   chat_session_id: number | null;
 }
 
@@ -58,12 +57,6 @@ export function CallDetail({ id, onClose }: { id: number; onClose: () => void })
             </Fact>
             <Fact k="Attività">
               <span className="mono small">{data.task ?? "—"}</span>
-              {data.job_id && (
-                <>
-                  {" "}
-                  · <a href={`/admin/jobs/${data.job_id}`}>job #{data.job_id}</a>
-                </>
-              )}
             </Fact>
             <Fact k="Token (in / out)">
               <span className="mono">
@@ -101,7 +94,7 @@ function RequestsTab({ rows }: { rows: Row[] }) {
     (r) =>
       (status === "all" || r.status === status) &&
       (!provider || r.provider === provider) &&
-      (!q || `${r.task ?? ""} ${r.model} ${r.job_id ?? ""}`.toLowerCase().includes(q.toLowerCase())),
+      (!q || `${r.task ?? ""} ${r.model}`.toLowerCase().includes(q.toLowerCase())),
   );
   const nErr = rows.filter((r) => r.status === "error").length;
   const nOk = rows.filter((r) => r.status === "ok").length;
@@ -150,7 +143,7 @@ function RequestsTab({ rows }: { rows: Row[] }) {
               </option>
             ))}
           </select>
-          <input type="search" aria-label="Filtra per attività, modello o job" placeholder="Attività, modello, job…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" aria-label="Filtra per attività o modello" placeholder="Attività, modello…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
 
@@ -182,7 +175,6 @@ function RequestsTab({ rows }: { rows: Row[] }) {
                 </span>
                 <span className="aud-task">
                   <span className="mono small ellipsis">{r.task ?? "—"}</span>
-                  {r.job_id && <span className="tiny muted">job #{r.job_id}</span>}
                 </span>
                 <span className="small muted aud-auth mono">{(r.duration_ms / 1000).toFixed(1)} s</span>
                 <span className="mono small num aud-tok">
@@ -209,7 +201,6 @@ export default function AiUsage() {
     get<{
       users: { user_id: number | null; username: string | null; tokens_in: number; tokens_out: number; cost_usd: number; requests: number }[];
       months: { month: string; provider: string; tokens_in: number; tokens_out: number; cost_usd: number; requests: number }[];
-      jobs: { id: number; title: string; tokens_in: number; tokens_out: number; cost_usd: number; created_at: string }[];
     }>("/api/costs"),
   );
   const monthTotal = (costs.data?.months ?? []).reduce((a, m) => a + m.cost_usd, 0);
@@ -280,26 +271,6 @@ export default function AiUsage() {
                   </div>
                 </section>
               )}
-              <section>
-                <div className="section-label">Per job</div>
-                {costs.data.jobs.length === 0 ? (
-                  <Empty icon="coins">Nessun job con costi.</Empty>
-                ) : (
-                  <div className="card flush rows">
-                    {costs.data.jobs.map((j) => (
-                      <a key={j.id} className="aud-cost-row link" href={`/admin/jobs/${j.id}`}>
-                        <span className="grow" style={{ minWidth: 0 }}>
-                          <strong className="ellipsis">{j.title}</strong>
-                          <span className="small muted">
-                            <span className="mono">#{j.id}</span> · {fmtWhen(j.created_at)} · {fmtTok(j.tokens_in + j.tokens_out)} token
-                          </span>
-                        </span>
-                        <span className="mono">{fmtMoney(j.cost_usd)}</span>
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </section>
             </div>
           )}
         </>

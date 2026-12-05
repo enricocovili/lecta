@@ -9,7 +9,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 tar -C "$TMP" -xzf "$ARCHIVE"
 echo "stopping the stack…"
-docker compose -p "$PROJECT" stop lecta-frontend backend worker
+docker compose -p "$PROJECT" stop lecta-frontend backend
 for vol in app-data secrets; do
   echo "restoring volume $vol…"
   docker volume create "${PROJECT}_${vol}" >/dev/null

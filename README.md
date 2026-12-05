@@ -28,7 +28,7 @@ Details: [docs/DEPLOY.md](docs/DEPLOY.md).
 |-|-|
 | [DEPLOY.md](docs/DEPLOY.md) | running, first setup, AI providers, configuration, backup and restore, recovery |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | tests, repository layout, the planning board |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | services and networks, security boundaries, jobs |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | services and networks, security boundaries |
 | [WORKSPACE.md](docs/WORKSPACE.md) | courses and search |
 | [LESSONS.md](docs/LESSONS.md) · [LABS.md](docs/LABS.md) | lessons and their labs |
 | [AI-WORKSPACE.md](docs/AI-WORKSPACE.md) | API contract of the lessons' and labs' assistant |

@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import AuditLog, Job, User
+from ..models import AuditLog, User
 from ..security.auth import require_admin
 
 router = APIRouter(dependencies=[Depends(require_admin)])
@@ -31,7 +31,6 @@ def audit_out(r: AuditLog) -> dict[str, Any]:
         "tokens_out": r.tokens_out,
         "cost_usd": r.cost_usd,
         "duration_ms": r.duration_ms,
-        "job_id": r.job_id,
         "chat_session_id": r.chat_session_id,
         "user_id": r.user_id,
     }
@@ -39,13 +38,11 @@ def audit_out(r: AuditLog) -> dict[str, Any]:
 
 @router.get("/audit")
 async def list_audit(
-    limit: int = Query(100, ge=1, le=1000), before: int | None = None, job: int | None = None, db: AsyncSession = Depends(get_db)
+    limit: int = Query(100, ge=1, le=1000), before: int | None = None, db: AsyncSession = Depends(get_db)
 ) -> list[dict]:
     q = select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
     if before:
         q = q.where(AuditLog.id < before)
-    if job:
-        q = q.where(AuditLog.job_id == job)
     return [audit_out(r) for r in (await db.execute(q)).scalars()]
 
 
@@ -69,14 +66,6 @@ async def costs(db: AsyncSession = Depends(get_db)) -> dict:
             .order_by(month.desc())
         )
     ).all()
-    by_job = (
-        await db.execute(
-            select(Job.id, Job.title, Job.tokens_in, Job.tokens_out, Job.cost_usd, Job.created_at)
-            .where((Job.tokens_in + Job.tokens_out) > 0)
-            .order_by(Job.id.desc())
-            .limit(100)
-        )
-    ).all()
     by_user = (
         await db.execute(
             select(AuditLog.user_id, User.username, func.sum(AuditLog.tokens_in), func.sum(AuditLog.tokens_out),
@@ -96,8 +85,5 @@ async def costs(db: AsyncSession = Depends(get_db)) -> dict:
         "months": [
             {"month": m, "provider": p, "tokens_in": int(ti or 0), "tokens_out": int(to or 0), "cost_usd": float(c or 0), "requests": n}
             for m, p, ti, to, c, n in rows
-        ],
-        "jobs": [
-            {"id": i, "title": t, "tokens_in": ti, "tokens_out": to, "cost_usd": c, "created_at": ca} for i, t, ti, to, c, ca in by_job
         ],
     }

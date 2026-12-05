@@ -65,7 +65,7 @@ test.describe.serial("workspace", () => {
     await anon.close();
   });
 
-  test("settings and jobs pages work", async ({ page }) => {
+  test("the settings pages work, and there is no Attività page any more", async ({ page }) => {
     const con = watchConsole(page);
     await login(page);
     await page.goto("/admin/settings#models");
@@ -73,8 +73,7 @@ test.describe.serial("workspace", () => {
     await expect(page.getByText(/serve un modello che li supporti/)).toBeVisible();
     await page.goto("/admin/settings#ai");
     await expect(page.getByLabel(/Passi massimi dell'assistente/)).toBeVisible();
-    await page.goto("/admin/jobs");
-    await expect(page.getByRole("heading", { name: "Attività" })).toBeVisible();
+    expect((await page.goto("/admin/jobs"))?.status()).toBe(404);
     con.assertClean(EXPECTED);
   });
 });

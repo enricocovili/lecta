@@ -168,12 +168,15 @@ deleted with the last step).
   (`…/testo`), the course assistant and its review, LaTeX (projects, templates, compile, PDF and source downloads,
   «Esporta tutto») and the `latex` service are gone. Search covers course names, lesson titles and the lessons'
   notes. Migration 0039 drops `chapters`, `project_files`, `builds` and the course conversations.
+* **No job queue** (DECISIONS 147): nothing ran in the background any more, so the `worker` service, the jobs API,
+  the Attività page and the course states «In lavorazione» / «Errore» are gone; the backend does the start-up
+  housekeeping. Migration 0040 drops `jobs`, `job_logs` and `job_steps`.
 
 ## Definition of done: how each point is verified
 
 | Requirement | Evidence |
 |-------------|----------|
-| `docker compose up -d` (with `webnet` existing) starts everything | done on this server; all 4 services healthy |
+| `docker compose up -d` (with `webnet` existing) starts everything | done on this server; all 3 services healthy |
 | `lecta-frontend` reachable on `webnet` | `scripts/smoke.sh` (curl from a container on `webnet`) |
 | no published ports, nothing else on `webnet` | `scripts/smoke.sh` (`docker inspect` of every container) |
 | everything configured from the browser after the wizard | Settings covers account/2FA, providers, models, prompts, privacy, AI and costs, backup; `e2e/tests/02-providers.spec.ts` configures a provider and every role from the UI |

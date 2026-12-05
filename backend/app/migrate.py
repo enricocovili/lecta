@@ -1,4 +1,4 @@
-"""Run Alembic migrations under a Postgres advisory lock (backend and worker both call this)."""
+"""Run Alembic migrations under a Postgres advisory lock (the backend calls this when it starts)."""
 
 from __future__ import annotations
 

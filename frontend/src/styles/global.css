@@ -478,14 +478,7 @@ details.dropdown > summary::-webkit-details-marker {
   font-size: 0.8rem;
   color: var(--fg-muted);
 }
-.nav-item .count.hot {
-  color: var(--primary-fg);
-  background: var(--primary);
-  border-radius: 999px;
-  padding: 0 0.45rem;
-  min-width: 1.4rem;
-  text-align: center;
-}
+
 .nav-group-title {
   display: flex;
   align-items: center;
@@ -1360,9 +1353,6 @@ table.table {
 }
 .table tbody tr:hover td {
   background: var(--bg-hover);
-}
-.table-wrap {
-  overflow-x: auto;
 }
 
 .list {

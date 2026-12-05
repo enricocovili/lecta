@@ -213,33 +213,6 @@ async def db():
         yield s
 
 
-@pytest_asyncio.fixture
-async def worker():
-    """An in-process worker bound to the test database."""
-    from app.worker.runner import Worker
-
-    w = Worker()
-    task = asyncio.create_task(w.run())
-    await asyncio.sleep(0.2)
-    yield w
-    w.stop()
-    try:
-        await asyncio.wait_for(task, timeout=10)
-    except (TimeoutError, asyncio.CancelledError):
-        task.cancel()
-
-
-async def wait_job(client: Client, job_id: int, timeout: float = 120, until=("succeeded", "failed", "cancelled")) -> dict:
-    deadline = asyncio.get_running_loop().time() + timeout
-    while True:
-        j = (await client.get(f"/api/jobs/{job_id}")).json()
-        if j["status"] in until:
-            return j
-        if asyncio.get_running_loop().time() > deadline:
-            raise AssertionError(f"job {job_id} did not finish: {j['status']} {j.get('progress_text')}\n{j.get('logs')}")
-        await asyncio.sleep(0.2)
-
-
 @pytest.fixture
 def fixtures_dir() -> Path:
     return Path(__file__).parent / "fixtures"

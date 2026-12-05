@@ -1,5 +1,4 @@
-# Lecta application image: used by both the `backend` (FastAPI) and the
-# `worker` (job queue) services.
+# Lecta application image: the `backend` service (FastAPI).
 FROM python:3.12.14-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

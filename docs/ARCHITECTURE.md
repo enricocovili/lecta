@@ -14,13 +14,11 @@ reasoning behind every change since.
                 ▼
        ┌──────────────────┐        ┌──────────────────┐
        │     backend      │───────►│        db        │  Postgres + pgvector
-       │     FastAPI      │   ┌───►│                  │  network: internal
-       └───┬──────────────┘   │    └──────────────────┘
-           │                  │
-  egress ◄─┘             ┌────┴─────────────┐
-  (AI providers)         │      worker      │─► egress (AI providers)
-                         │       jobs       │
-                         └──────────────────┘
+       │     FastAPI      │        │                  │  network: internal
+       └───┬──────────────┘        └──────────────────┘
+           │
+  egress ◄─┘
+  (AI providers)
 ```
 
 ## Services
@@ -29,10 +27,9 @@ reasoning behind every change since.
 |--------------------|--------------|----------|
 | `lecta-frontend` | Node server: Astro SSR + React islands, streaming `/api` proxy (HTTP, SSE, WebSocket, large uploads) | internal, webnet |
 | `backend`          | FastAPI: auth, API, chat streaming | internal, egress |
-| `worker`           | Postgres-backed job queue | internal, egress |
 | `db`               | PostgreSQL 17 + pgvector | internal |
 
-`internal` has no internet access. `egress` is used only by backend and worker to reach the AI providers you configure
+`internal` has no internet access. `egress` is used only by the backend to reach the AI providers you configure
 (all calls go through `backend/app/egress/gate.py`).
 
 ## Boundaries
@@ -47,8 +44,8 @@ reasoning behind every change since.
   level and fails on a route it doesn't list.
 * **Ownership**: every course has an owner (`security/access.py`). Editors read and change only their own courses;
   viewers read every course; admins read and change everything. A course the user
-  can't read is 404, one they can't change 403. A job belongs to whoever started it and to its course's owner;
-  a conversation with the assistant to its author (admins see all), and asking it needs the right to change the course. Search
+  can't read is 404, one they can't change 403. A conversation with the assistant belongs to its author (admins see
+  all), and asking it needs the right to change the course. Search
   and the home page only look in the courses the user may read. `tests/test_ownership.py` calls every route under a course as another
   editor. The course JSON (`/api/courses`, `/api/tree`, the home page's courses) carries `owner` and `can_write`: the
   UI shows others' courses as «di <owner>» and, when `can_write` is false, the course page read-only (no settings
@@ -79,12 +76,7 @@ reasoning behind every change since.
 * **Privacy hygiene**: telemetry disabled (Astro, Hugging Face); no external CDNs or web fonts (system font stack,
   pdf.js worker self-hosted); `e2e/tests/06-mobile-privacy.spec.ts` fails if a page loads anything from another origin.
 
-## Jobs
-
-`jobs` table, claimed with `FOR UPDATE SKIP LOCKED`, woken with LISTEN/NOTIFY. Jobs survive restarts, report progress
-and logs, and can be cancelled or retried. Steps are memoised, so a retry resumes where the job stopped.
-
 ## Weak-CPU design (i5-6500T)
 
-No local LLM/vision/OCR models; CPU-bound work in the worker is capped at 2 concurrent tasks and the worker runs
-niced; a lesson's pages are rendered only when the assistant looks at them.
+No local LLM/vision/OCR models and no background workers: everything runs in the backend, on request. A lesson's pages
+are rendered only when the assistant looks at them.

@@ -4,7 +4,7 @@ import { get, post } from "../lib/api";
 import { canCreate, otherOwner, type Role } from "../lib/roles";
 import { Icon } from "./icons";
 import { NewLessonButton } from "./lessons/NewLesson";
-import { COURSE_TONE, CoursePill, courseStateText, fmtUpdated, useCourseStates, type CourseState } from "./pagekit";
+import { COURSE_TONE, CoursePill, fmtUpdated, useCourseStates, type CourseState } from "./pagekit";
 import type { Course } from "./types";
 import { Dot, Empty, ErrorBox, Loading, Modal, Seg, toastError, useApi, useLocalStorage, usePoll } from "./ui";
 
@@ -114,7 +114,6 @@ function ContinueLink({ c }: { c: Course }) {
 }
 
 function CourseCard({ c, st, owner }: { c: Course; st: CourseState | undefined; owner: string | null }) {
-  const state = courseStateText(st);
   return (
     <div className="card pg-course-card">
       <div className="row between pg-nw">
@@ -125,7 +124,7 @@ function CourseCard({ c, st, owner }: { c: Course; st: CourseState | undefined; 
       </a>
       <div className="pg-course-meta">
         {owner && <span data-testid="course-owner">di {owner} · </span>}
-        {state ? <span className={state.tone === "danger" ? "text-danger" : ""}>{state.text}</span> : metaLine(c)}
+        {metaLine(c)}
       </div>
       <ContinueLink c={c} />
       {c.tags.length > 0 && (
@@ -150,9 +149,7 @@ function CourseCard({ c, st, owner }: { c: Course; st: CourseState | undefined; 
 export default function CoursesBrowser({ role, userId }: { role?: Role; userId?: number }) {
   const { data, error, loading, reload } = useApi(() => get<Course[]>("/api/courses"));
   const states = useCourseStates();
-  // While something runs the cards follow it.
-  const busy = (states.data ?? []).some((s) => s.status === "working");
-  usePoll(states.reload, busy ? 4000 : 20000);
+  usePoll(states.reload, 20000);
   const [saved, setView] = useLocalStorage<"grid" | "list">("lecta.courses.view", "grid");
   // The page is rendered on the server with the default view: the saved one is shown once hydrated, or React would
   // keep the server's «Griglia» highlighted over the list.
@@ -222,7 +219,6 @@ export default function CoursesBrowser({ role, userId }: { role?: Role; userId?:
           <div className="rows">
             {courses.map((c) => {
               const st = stateOf(c.id);
-              const state = courseStateText(st);
               return (
                 <div key={c.id} className="pg-course-item">
                   <a className="pg-course-row" href={`/admin/courses/${c.id}`}>
@@ -231,7 +227,6 @@ export default function CoursesBrowser({ role, userId }: { role?: Role; userId?:
                       <div className="pg-row-title">{c.name}</div>
                       <div className="pg-row-sub">
                         {otherOwner(c, userId) && <span data-testid="course-owner">di {otherOwner(c, userId)} · </span>}
-                        {state ? <span className={state.tone === "danger" ? "text-danger" : ""}>{state.text} · </span> : null}
                         {metaLine(c)}
                       </div>
                     </div>

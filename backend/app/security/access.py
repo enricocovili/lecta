@@ -3,16 +3,13 @@
 * read: the owner, admins and viewers;
 * write: the owner (an editor or admin) and admins.
 
-A job is seen by whoever started it, the owner of its course, admins and viewers; changed (cancelled, retried,
-deleted) by whoever started it, the course's owner and admins.
-
 A conversation with the assistant is its author's (admins see and continue them all); asking the assistant needs the
 right to change the course.
 
 A course that can't be read is answered with 404, like an unknown one (an editor can't probe what others have);
 one that can be read but not changed with 403.
 
-The routers depend on `access`, `private_access`, `job_access` or `chat_access`, which check the course (or job) named by the
+The routers depend on `access`, `private_access` or `chat_access`, which check the course named by the
 route's path before its body is read, so no route under a course can forget it.
 """
 
@@ -21,11 +18,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy import ColumnElement, or_, select, true
+from sqlalchemy import ColumnElement, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import ChatMessage, ChatSession, Course, Job, Lesson, User
+from ..models import ChatMessage, ChatSession, Course, Lesson, User
 from .auth import UNSAFE, AuthContext, forbidden, has_role, require_content
 
 
@@ -63,13 +60,6 @@ def readable(user: User) -> ColumnElement[bool]:
     return Course.owner_id == user.id
 
 
-def jobs_readable(user: User) -> ColumnElement[bool]:
-    """A filter on `Job` for the jobs the user can see."""
-    if sees_everything(user):
-        return true()
-    return or_(Job.user_id == user.id, Job.course_id.in_(select(Course.id).where(Course.owner_id == user.id)))
-
-
 def check(acc: Access, course: Course | None, *, write: bool | None = None) -> Course:
     """The course if `acc` may read it (and change it, for an unsafe request or `write=True`), else 404 or 403."""
     if course is None or not can_read(acc.user, course):
@@ -77,20 +67,6 @@ def check(acc: Access, course: Course | None, *, write: bool | None = None) -> C
     if (acc.write if write is None else write) and not can_write(acc.user, course):
         raise forbidden()
     return course
-
-
-async def check_job(acc: Access, db: AsyncSession, job_id: int) -> Job:
-    """The job if `acc` may see it (and change it, on an unsafe request), else 404 or 403."""
-    job = await db.get(Job, job_id)
-    if job is None:
-        raise _not_found()
-    course = await db.get(Course, job.course_id) if job.course_id is not None else None
-    mine = job.user_id == acc.user.id or (course is not None and course.owner_id == acc.user.id)
-    if not (mine or sees_everything(acc.user)):
-        raise _not_found()
-    if acc.write and not (mine or has_role(acc.user, "admin")):
-        raise forbidden()
-    return job
 
 
 def chats_visible(user: User) -> ColumnElement[bool]:
@@ -126,14 +102,6 @@ async def access(request: Request, ctx: AuthContext = Depends(require_content), 
     acc = _access(request, ctx)
     if "course_id" in request.path_params:
         check(acc, await db.get(Course, _param(request, "course_id")))
-    return acc
-
-
-async def job_access(request: Request, ctx: AuthContext = Depends(require_content), db: AsyncSession = Depends(get_db)) -> Access:
-    """The jobs: the path's `{job_id}`."""
-    acc = _access(request, ctx)
-    if "job_id" in request.path_params:
-        await check_job(acc, db, _param(request, "job_id"))
     return acc
 
 

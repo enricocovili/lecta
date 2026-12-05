@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import appsecrets
 from ..db import SessionLocal
-from ..models import AuditLog, ChatSession, Job, Provider
+from ..models import AuditLog, ChatSession, Provider
 from ..services import blobs
 from ..services import settings as settings_svc
 from .adapters import ADAPTERS
@@ -110,7 +110,6 @@ def reply_problem(c: Completion, max_tokens: int, json_output: bool) -> GateSend
 
 @dataclass
 class GateContext:
-    job_id: int | None = None
     chat_session_id: int | None = None
     course_id: int | None = None
     title: str = ""
@@ -271,11 +270,9 @@ def parse_json(text: str) -> Any:
 
 
 async def _caller(db: AsyncSession, ctx: GateContext) -> int | None:
-    """The user a call is made for: the conversation's, else the job's."""
+    """The user a call is made for: the conversation's (None for the server's own calls, such as provider tests)."""
     if ctx.chat_session_id is not None:
         return (await db.execute(select(ChatSession.user_id).where(ChatSession.id == ctx.chat_session_id))).scalar_one_or_none()
-    if ctx.job_id is not None:
-        return (await db.execute(select(Job.user_id).where(Job.id == ctx.job_id))).scalar_one_or_none()
     return None
 
 
@@ -290,7 +287,6 @@ async def _begin_audit(db: AsyncSession, req: EgressRequest, p: Provider, model:
         task=req.task,
         request_key=req.request_key,
         status="sending",
-        job_id=ctx.job_id,
         chat_session_id=ctx.chat_session_id,
     )
     db.add(row)
@@ -311,12 +307,6 @@ async def _finish_audit(
         row.tokens_out = usage.tokens_out
         row.cost_usd = cost
         row.duration_ms = ms
-        if row.job_id is not None and status == "ok":
-            job = await db.get(Job, row.job_id)
-            if job is not None:
-                job.tokens_in += usage.tokens_in
-                job.tokens_out += usage.tokens_out
-                job.cost_usd += cost
         await db.commit()
 
 

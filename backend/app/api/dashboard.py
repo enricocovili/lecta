@@ -4,13 +4,12 @@ each with its state."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import Course, Job
-from ..security.access import Access, access, can_write, jobs_readable, readable
-from ..services import jobs as jobs_svc
+from ..models import Course
+from ..security.access import Access, access, can_write, readable
 from ..services import overview
 from .courses import usernames
 
@@ -41,9 +40,3 @@ async def dashboard(acc: Access = Depends(access), db: AsyncSession = Depends(ge
     """The courses of the home page, each with its state."""
     return {"courses": await _courses(db, acc)}
 
-
-@router.get("/dashboard/counts")
-async def dashboard_counts(acc: Access = Depends(access), db: AsyncSession = Depends(get_db)) -> dict:
-    """The small numbers next to the navigation entries (polled by every workspace page)."""
-    active = select(func.count()).select_from(Job).where(Job.status.in_(jobs_svc.ACTIVE), jobs_readable(acc.user))
-    return {"jobs_active": (await db.execute(active)).scalar_one()}

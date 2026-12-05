@@ -1004,3 +1004,13 @@ with an assistant that can touch everything. API contract in `docs/AI-WORKSPACE.
      *Alternatives:* keeping the chapters as plain markdown pages (another editor to build and keep, for a part of the
      app that is being dropped); keeping the PDF export of the lessons' notes per course (the lessons already export
      their own PDF).
+147. **No job queue.** After 143–146 the only job left was the diagnostic `demo.sleep`: the import, the index,
+     publishing and compiling, which were the queue's reason to exist, are gone, and the assistants' turns run in the
+     backend. Removed: the `worker` service and `app/worker/` (runner, context, registry), `services/jobs.py`,
+     `api/jobs.py` (list, detail, logs, problems, events, cancel, retry, delete), `/api/diag/jobs/demo`,
+     `/api/dashboard/counts` and the sidebar's polling of it, the Attività page and its job pages, the job breakdown of
+     the costs and the jobs in a course's state, which is now only «In corso» (a lesson not yet «Completata») or
+     «Completata». The worker's one start-up task (removing the old `data/audit` copies) runs in the backend's start-up.
+     Migration 0040 drops `jobs`, `job_logs` and `job_steps` (counted in the log); `audit_log.job_id` stays for the
+     calls already logged. The downgrade makes the empty tables again. *Alternatives:* keeping the queue for future
+     background work (a service, a polling loop and four tables for nothing today; it can come back with its use).

@@ -29,13 +29,6 @@ VIEWER = """
     GET    /api/courses/{course_id}
     GET    /api/tree
     GET    /api/dashboard
-    GET    /api/dashboard/counts
-    GET    /api/jobs
-    GET    /api/jobs/{job_id}
-    GET    /api/jobs/{job_id}/logs
-    GET    /api/jobs/{job_id}/logs.txt
-    GET    /api/jobs/{job_id}/problems
-    GET    /api/jobs/{job_id}/events
     GET    /api/chat/sessions
     GET    /api/chat/sessions/{sid}
     GET    /api/chat/replies/{rid}/events
@@ -62,10 +55,6 @@ EDITOR = """
     POST   /api/courses
     PATCH  /api/courses/{course_id}
     POST   /api/courses/{course_id}/delete
-    POST   /api/jobs/{job_id}/cancel
-    POST   /api/jobs/{job_id}/retry
-    DELETE /api/jobs/{job_id}
-    POST   /api/jobs/delete
     POST   /api/chat/sessions
     DELETE /api/chat/sessions/{sid}
     POST   /api/chat/sessions/{sid}/messages
@@ -96,7 +85,6 @@ EDITOR = """
 ADMIN = """
     GET    /api/diag/sse
     POST   /api/diag/upload
-    POST   /api/diag/jobs/demo
     GET    /api/settings
     GET    /api/settings/{section}
     PUT    /api/settings/{section}

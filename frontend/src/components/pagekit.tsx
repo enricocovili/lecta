@@ -1,8 +1,7 @@
-// Small helpers shared by the workspace pages (courses, jobs, lessons).
+// Small helpers shared by the workspace pages (courses, lessons).
 import { useEffect, useRef, type ReactNode } from "react";
 import { get } from "../lib/api";
 import { Icon } from "./icons";
-import { jobStage, translateProgress } from "./jobtext";
 import { StatusPill, useApi, type Tone } from "./ui";
 
 /** Per-course state from /api/dashboard (`courses[]`). */
@@ -11,10 +10,8 @@ export interface CourseState {
   name: string;
   slug: string;
   updated_at: string;
-  status: "ok" | "wip" | "working" | "error" | string;
+  status: "ok" | "wip" | string;
   reason: string | null;
-  active_job: { id: number; kind: string; title: string; status: string; progress: number; progress_text: string } | null;
-  failed_job?: { id: number; title: string; error: string | null };
   /** whether the user may change the course (its owner, an admin) */
   can_write?: boolean;
 }
@@ -23,8 +20,8 @@ export function useCourseStates() {
   return useApi(() => get<{ courses: CourseState[] }>("/api/dashboard").then((d) => d.courses ?? []), []);
 }
 
-export const COURSE_TONE: Record<string, Tone> = { ok: "ok", wip: "warn", working: "warn", error: "danger" };
-export const COURSE_LABEL: Record<string, string> = { ok: "Completata", wip: "In corso", working: "In lavorazione", error: "Errore" };
+export const COURSE_TONE: Record<string, Tone> = { ok: "ok", wip: "warn" };
+export const COURSE_LABEL: Record<string, string> = { ok: "Completata", wip: "In corso" };
 
 export function CoursePill({ status, size = "" }: { status: string | undefined; size?: "" | "sm" }) {
   const s = status ?? "ok";
@@ -43,44 +40,6 @@ export function fmtUpdated(value: string | null | undefined): string {
   if (d.toDateString() === y.toDateString()) return `ieri alle ${time}`;
   return "il " + d.toLocaleDateString("it-IT", { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
 }
-
-/** One-line state of a course for cards and headers ("Attività non riuscita: …"). */
-export function courseStateText(st: CourseState | undefined): { text: string; tone: Tone } | null {
-  if (!st) return null;
-  if (st.status === "error" && st.failed_job) return { text: `Attività non riuscita: ${st.failed_job.error ?? st.failed_job.title}`, tone: "danger" };
-  if (st.status === "working" && st.active_job) {
-    const s = jobStage(st.active_job);
-    return { text: `${s.label}${s.steps > 1 ? ` · ${s.step} di ${s.steps}` : ""}`, tone: "warn" };
-  }
-  return null;
-}
-
-// ------------------------------------------------------------------ jobs
-
-export const JOB_TONE: Record<string, Tone> = { succeeded: "ok", failed: "danger", running: "warn", queued: "warn", cancelled: "" };
-export const JOB_LABEL: Record<string, string> = {
-  succeeded: "Completato",
-  failed: "Errore",
-  running: "In lavorazione",
-  queued: "In lavorazione",
-  cancelled: "Annullato",
-};
-
-export function JobPill({ status, size = "" }: { status: string; size?: "" | "sm" }) {
-  return (
-    <span className="pg-jobpill" data-status={status}>
-      <StatusPill tone={JOB_TONE[status] ?? ""} label={JOB_LABEL[status] ?? status} size={size} />
-    </span>
-  );
-}
-
-/** "Generazione LaTeX · 2 di 3" */
-export function stageText(job: Parameters<typeof jobStage>[0]): string {
-  const s = jobStage(job);
-  return s.steps > 1 && job.status !== "succeeded" ? `${s.label} · ${s.step} di ${s.steps}` : s.label;
-}
-
-export { translateProgress };
 
 // ------------------------------------------------------------------ ⋯ menu
 

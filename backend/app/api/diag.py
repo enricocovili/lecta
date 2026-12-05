@@ -8,12 +8,8 @@ import hashlib
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db import get_db
 from ..security.auth import has_role, require_admin
-from ..services import jobs as jobs_svc
 
 router = APIRouter(prefix="/diag")
 
@@ -52,15 +48,3 @@ async def ws(websocket: WebSocket) -> None:
             await websocket.send_text(f"echo:{msg}")
     except WebSocketDisconnect:
         return
-
-
-class DemoJobIn(BaseModel):
-    steps: int = Field(3, ge=1, le=100)
-    delay: float = Field(0.2, ge=0, le=10)
-    fail: bool = False
-
-
-@router.post("/jobs/demo", dependencies=[Depends(require_admin)])
-async def demo_job(body: DemoJobIn, db: AsyncSession = Depends(get_db)) -> dict:
-    job = await jobs_svc.enqueue(db, "demo.sleep", body.model_dump(), title="Demo job", priority="maintenance")
-    return {"id": job.id}

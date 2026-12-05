@@ -4,8 +4,7 @@
   * fernet_key  – encrypts provider API keys and TOTP secrets at rest
   * setup_code  – one-time code required by the setup wizard
 
-The file is created atomically with mode 0600. Both the backend and the worker
-call `load()`; whoever comes first creates it.
+The file is created atomically with mode 0600 by the first `load()`.
 """
 
 from __future__ import annotations

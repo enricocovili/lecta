@@ -6,51 +6,30 @@ import { COURSE_LABEL, COURSE_TONE } from "./pagekit";
 import type { TreeCourse } from "./types";
 import { Dot, usePoll } from "./ui";
 
-export interface Counts {
-  jobs_active: number;
-}
-
-function NavItem({ href, icon, label, active, count, hot }: { href: string; icon: string; label: string; active: boolean; count?: number; hot?: boolean }) {
+function NavItem({ href, icon, label, active }: { href: string; icon: string; label: string; active: boolean }) {
   return (
     <a href={href} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined}>
       <Icon name={icon} />
       <span className="grow">{label}</span>
-      {count !== undefined && <span className={`count ${hot && count > 0 ? "hot" : ""}`}>{count}</span>}
     </a>
   );
 }
 
 export default function Sidebar({ currentPath, role, userId }: { currentPath: string; role?: Role; userId?: number }) {
   const [tree, setTree] = useState<TreeCourse[] | null>(null);
-  const [counts, setCounts] = useState<Counts | null>(null);
 
   const loadTree = useCallback(() => {
     get<TreeCourse[]>("/api/tree")
       .then(setTree)
       .catch(() => setTree((t) => t ?? []));
   }, []);
-  const loadCounts = useCallback(() => {
-    get<Counts>("/api/dashboard/counts")
-      .then((c) => {
-        setCounts(c);
-        window.dispatchEvent(new CustomEvent("lecta:counts", { detail: c }));
-      })
-      .catch(() => undefined);
-  }, []);
 
   useEffect(() => {
     loadTree();
-    loadCounts();
     const onTree = () => loadTree();
-    const onCounts = () => loadCounts();
     window.addEventListener("lecta:tree-changed", onTree);
-    window.addEventListener("lecta:counts-changed", onCounts);
-    return () => {
-      window.removeEventListener("lecta:tree-changed", onTree);
-      window.removeEventListener("lecta:counts-changed", onCounts);
-    };
-  }, [loadTree, loadCounts]);
-  usePoll(loadCounts, 15000);
+    return () => window.removeEventListener("lecta:tree-changed", onTree);
+  }, [loadTree]);
   usePoll(loadTree, 30000);
 
   const is = (prefix: string) => currentPath === prefix || currentPath.startsWith(prefix + "/");

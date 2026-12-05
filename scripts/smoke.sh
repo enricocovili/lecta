@@ -59,7 +59,7 @@ c() { docker run --rm --network webnet "$CURL_IMAGE" -s -o /dev/null -w '%{http_
 [[ $(c http://lecta-frontend:4321/api/public/site) == 200 ]] || fail "/api/public/site"
 code=$(c http://lecta-frontend:4321/)
 [[ "$code" == 200 || "$code" == 302 ]] || fail "/ -> $code"
-for p in /api/courses /api/jobs /api/settings /api/dashboard /admin /admin/courses /api/diag/sse; do
+for p in /api/courses /api/settings /api/dashboard /admin /admin/courses /api/diag/sse; do
   [[ $(c "http://lecta-frontend:4321$p") == 404 ]] || fail "anonymous $p is not 404"
 done
 [[ $(c -X POST -H 'content-type: application/json' -d '{}' http://lecta-frontend:4321/api/courses) == 404 ]] || fail "anonymous POST"

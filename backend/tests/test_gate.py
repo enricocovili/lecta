@@ -19,7 +19,7 @@ from starlette.routing import Route
 from app.db import SessionLocal
 from app.egress import gate
 from app.egress.schemas import EgressRequest, Message, Part
-from app.models import AuditLog, Job
+from app.models import AuditLog
 
 RECEIVED: list[dict] = []
 
@@ -92,23 +92,18 @@ def _req(key: str, text: str = "lecture notes", provider_id=None, model="mock-mo
 async def test_send_and_cost_log(admin, mock_provider_url, db):
     p = await _provider(admin, mock_provider_url)
     assert p["usable"] and "zdr" not in p
-    job = Job(kind="demo.sleep", title="costs", payload={})
-    db.add(job)
-    await db.commit()
-    res = await gate.send(_req("k-send", provider_id=p["id"]), gate.GateContext(job_id=job.id))
+    res = await gate.send(_req("k-send", provider_id=p["id"]), gate.GateContext())
     assert res.data["ok"] and len(RECEIVED) == 1 and RECEIVED[0]["auth"] == "Bearer sk-test-123456789"
     async with SessionLocal() as s:
         row = await s.get(AuditLog, res.audit_id)
         assert row.status == "ok" and row.tokens_in == 100 and row.tokens_out == 20
         assert abs(row.cost_usd - (100 * 2 + 20 * 10) / 1e6) < 1e-12
-        j = await s.get(Job, job.id)
-        assert j.tokens_in == 100 and abs(j.cost_usd - row.cost_usd) < 1e-12
     rows = (await admin.get("/api/audit")).json()
     assert rows and not any(k in rows[0] for k in ("payload_sha256", "has_copy", "authorization"))
     one = (await admin.get(f"/api/audit/{res.audit_id}")).json()
     assert one["task"] == "test.echo" and "copy" not in one
     costs = (await admin.get("/api/costs")).json()
-    assert costs["months"] and any(x["id"] == job.id for x in costs["jobs"])
+    assert costs["months"] and costs["months"][0]["requests"] >= 1 and "jobs" not in costs
 
 
 async def test_disabled_provider_and_missing_role_are_refused(admin, mock_provider_url):

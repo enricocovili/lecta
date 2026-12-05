@@ -36,7 +36,7 @@ async def main() -> None:
         h = {"x-csrf-token": me["csrf"], "origin": BASE}
         ok("setup wizard + session through the proxy")
 
-        for page in ["/admin", "/admin/courses", "/admin/jobs", "/admin/settings"]:
+        for page in ["/admin", "/admin/courses", "/admin/settings"]:
             r = await c.get(page)
             assert r.status_code == 200, (page, r.status_code)
         r = await c.post("/api/courses", json={"name": "Smoke course"}, headers=h)

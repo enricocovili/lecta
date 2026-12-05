@@ -1,4 +1,4 @@
-"""Housekeeping run by the worker when it starts."""
+"""Housekeeping run by the backend when it starts."""
 
 from __future__ import annotations
 

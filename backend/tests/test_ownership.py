@@ -1,6 +1,6 @@
 """Whose content is whose: editors see their own courses, viewers and admins everything.
 
-The sweep calls every route under a course (its chapters and files, its lessons and labs, its jobs and conversations)
+The sweep calls every route under a course (its lessons and labs, and their conversations)
 as another editor: everything is 404 (an editor can't tell it exists), but for the admin-only routes, 403.
 """
 
@@ -9,14 +9,14 @@ from __future__ import annotations
 import uuid
 
 from app.db import SessionLocal
-from app.models import ChatMessage, Job
+from app.models import ChatMessage
 
 from .test_access import _private, _table
 from .test_boundary import PARAM_RE
 
 # Path parameters that lead to a course (filled with the material's ids; any other parameter is 1). `sid` is, under
 # /api/chat/, a conversation.
-COURSE_PARAMS = {"course_id", "lesson_id", "number", "sid", "job_id", "rid"}
+COURSE_PARAMS = {"course_id", "lesson_id", "number", "sid", "rid"}
 
 
 async def _course(client) -> dict:  # noqa: ANN001
@@ -26,17 +26,12 @@ async def _course(client) -> dict:  # noqa: ANN001
 
 
 async def _material(client) -> dict:  # noqa: ANN001
-    """A course with a lesson, its lab, a job and a conversation: the ids of each path parameter."""
+    """A course with a lesson, its lab and a conversation: the ids of each path parameter."""
     course = await _course(client)
     r = await client.post("/api/lessons", json={"course_id": course["id"], "title": "Lezione"})
     assert r.status_code == 201, r.text
     lesson = r.json()
     assert (await client.post(f"/api/lessons/{lesson['id']}/lab")).status_code == 201
-    async with SessionLocal() as db:
-        job = Job(kind="demo.sleep", title="Lezione", status="succeeded", course_id=course["id"])
-        db.add(job)
-        await db.commit()
-        ids = {"job_id": job.id}
     r = await client.post("/api/chat/sessions", json={"course_id": course["id"], "lesson_id": lesson["id"]})
     assert r.status_code == 201, r.text
     chat = r.json()
@@ -44,7 +39,7 @@ async def _material(client) -> dict:  # noqa: ANN001
         reply = ChatMessage(session_id=chat["id"], role="assistant", content="Fatto.", status="done")
         db.add(reply)
         await db.commit()
-        ids |= {"chat_sid": chat["id"], "rid": reply.id}
+        ids = {"chat_sid": chat["id"], "rid": reply.id}
     return {"course": course, "course_id": course["id"],
             "lesson_id": lesson["id"], "number": lesson["number"], **ids}
 
@@ -132,30 +127,8 @@ async def test_lists_and_search_show_only_what_one_may_read(editor, other_editor
 
     for client, sees in ((editor, True), (viewer, True), (admin, True), (other_editor, False)):
         assert found(await client.get(f"/api/search?q={word}")) is sees
-        assert any(j["id"] == ids["job_id"] for j in (await client.get("/api/jobs")).json()) is sees
         home = (await client.get("/api/dashboard")).json()
         assert any(c["id"] == course["id"] for c in home["courses"]) is sees
-    # Bulk deleting the finished jobs deletes only one's own.
-    r = await other_editor.post("/api/jobs/delete", json={"status": "succeeded"})
-    assert ids["job_id"] not in r.json()["deleted"]
-    assert (await editor.get(f"/api/jobs/{ids['job_id']}")).status_code == 200
-
-
-async def test_a_job_belongs_to_whoever_started_it(editor, other_editor, admin):
-    from app.security.auth import user_by_username
-
-    from .conftest import ADMIN_USER
-
-    ids = await _material(editor)
-    async with SessionLocal() as db:
-        job = Job(kind="demo.sleep", title="dall'admin", status="succeeded", course_id=ids["course_id"],
-                  user_id=(await user_by_username(db, ADMIN_USER)).id)
-        db.add(job)
-        await db.commit()
-        job_id = job.id
-    # The course's owner sees the job the admin started on it; another editor doesn't.
-    assert (await editor.get(f"/api/jobs/{job_id}")).status_code == 200
-    assert (await other_editor.get(f"/api/jobs/{job_id}")).status_code == 404
 
 
 async def test_a_conversation_is_its_authors(editor, other_editor, viewer, admin):
@@ -183,10 +156,7 @@ async def test_ai_calls_and_costs_are_split_by_user(editor, admin):
     async with SessionLocal() as db:
         user_id = (await editor.get("/api/courses/" + str(ids["course_id"]))).json()["owner_id"]
         assert await gate._caller(db, gate.GateContext(chat_session_id=ids["chat_sid"])) == user_id
-        job = Job(kind="demo.sleep", title="x", status="succeeded", course_id=ids["course_id"], user_id=user_id)
-        db.add(job)
-        await db.flush()
-        assert await gate._caller(db, gate.GateContext(job_id=job.id)) == user_id
+        assert await gate._caller(db, gate.GateContext()) is None
         db.add(AuditLog(provider_name="p", provider_type="fake", model="m", status="ok", user_id=user_id, cost_usd=0.5, tokens_in=10))
         await db.commit()
     users = (await admin.get("/api/costs")).json()["users"]

@@ -45,7 +45,7 @@ Settings → **Providers** → *Add provider*:
 
 The lessons' pages, the labs' files and your chat messages are sent to the providers you configure; choosing providers you trust
 (and their data-retention terms) is up to you. Settings → **AI e costi** shows the request limits, costs per month and
-per job, and a log of every call (provider, model, task, tokens, cost, duration, errors; payloads are not stored).
+per user, and a log of every call (provider, model, task, tokens, cost, duration, errors; payloads are not stored).
 
 ## Configuration
 
@@ -55,10 +55,9 @@ variables (defaults in parentheses) exist only for unusual setups:
 | variable | used by | meaning |
 |----------|---------|---------|
 | `LECTA_COOKIE_SECURE` (`auto`) | backend | `auto` = Secure cookie when `X-Forwarded-Proto: https`; `always` / `never` |
-| `LECTA_DATABASE_URL` | backend, worker | override the DB URL (default: `db` host + generated password) |
-| `LECTA_WORKER_CONCURRENCY` (`4`) | worker | jobs running at once (CPU-bound work is capped at 2 regardless) |
+| `LECTA_DATABASE_URL` | backend | override the DB URL (default: `db` host + generated password) |
 | `LECTA_BACKEND_URL` (`http://backend:8000`) | frontend | where the proxy sends `/api` |
-| `LECTA_LOG_LEVEL` (`INFO`) | backend, worker | log level |
+| `LECTA_LOG_LEVEL` (`INFO`) | backend | log level |
 
 ## Backup and restore
 
