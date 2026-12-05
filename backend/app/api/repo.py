@@ -312,5 +312,7 @@ async def _import_in_background(course_id: int) -> None:
             out = await import_new(db, course)
             if out["imported"]:
                 log.info("repo %s: imported %d lesson(s) into course %s", course.repo, len(out["imported"]), course.id)
+            for skipped in out["skipped"]:  # nobody sees the webhook's answer: the log says why a folder isn't a lesson
+                log.warning("repo %s: %s not imported: %s", course.repo, skipped["folder"], skipped["reason"])
         except (repo_svc.RepoError, forgejo.ForgejoError) as e:
             log.warning("repo %s: import failed: %s", course.repo, e)
