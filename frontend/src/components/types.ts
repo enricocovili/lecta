@@ -6,6 +6,7 @@ export interface Course {
   language: string;
   tags: string[];
   description: string | null;
+  repo?: string | null; // "owner/name" on Forgejo (docs/REPOSITORY.md)
   created_at: string;
   updated_at: string;
   owner_id?: number | null;

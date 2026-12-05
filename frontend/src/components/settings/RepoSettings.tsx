@@ -10,6 +10,7 @@ interface Repo {
   url: string;
   public_url: string;
   owner: string;
+  hook_url: string;
   has_token: boolean;
 }
 
@@ -30,7 +31,7 @@ export default function RepoSettings() {
     setSaving(true);
     try {
       const saved = await put<Repo>("/api/forgejo", {
-        url: value.url, public_url: value.public_url, owner: value.owner,
+        url: value.url, public_url: value.public_url, owner: value.owner, hook_url: value.hook_url,
         token: removeToken ? "" : token.trim() ? token.trim() : null,
       });
       setValue(saved);
@@ -85,6 +86,11 @@ export default function RepoSettings() {
           <label className="field">
             Proprietario dei nuovi repository <span className="hint">un'organizzazione; vuoto: l'account del token</span>
             <input type="text" className="mono" value={value.owner} onChange={(e) => set("owner", e.target.value)} />
+          </label>
+          <label className="field">
+            Indirizzo di Lecta per Forgejo{" "}
+            <span className="hint">per il webhook che importa le lezioni nuove a ogni push, es. http://lecta-frontend:4321; vuoto: solo «Importa dal repo»</span>
+            <input type="url" className="mono" value={value.hook_url} onChange={(e) => set("hook_url", e.target.value)} />
           </label>
           <label className="field">
             Token di accesso{" "}

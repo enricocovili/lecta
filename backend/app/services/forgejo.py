@@ -30,6 +30,7 @@ class ForgejoConfig(BaseModel):
     owner: str = ""  # user or organisation new repositories go under ("" = the token's account)
     token_enc: str | None = None
     hook_secret: str = ""  # signs the webhooks Forgejo sends (made on the first save)
+    hook_url: str = ""  # where Forgejo reaches Lecta's webhook, e.g. http://lecta-frontend:4321 ("" = no webhook, import by hand)
 
     @property
     def ready(self) -> bool:
@@ -64,10 +65,10 @@ async def get_config(db: AsyncSession) -> ForgejoConfig:
     return ForgejoConfig.model_validate(row.value if row and isinstance(row.value, dict) else {})
 
 
-async def save_config(db: AsyncSession, *, url: str, public_url: str, owner: str, token: str | None) -> ForgejoConfig:
+async def save_config(db: AsyncSession, *, url: str, public_url: str, owner: str, token: str | None, hook_url: str = "") -> ForgejoConfig:
     """`token`: None keeps the stored one, "" removes it."""
     cfg = await get_config(db)
-    cfg.url, cfg.public_url, cfg.owner = clean_url(url), clean_url(public_url), owner.strip()
+    cfg.url, cfg.public_url, cfg.owner, cfg.hook_url = clean_url(url), clean_url(public_url), owner.strip(), clean_url(hook_url)
     if token is not None:
         cfg.token_enc = appsecrets.encrypt(token.strip()) if token.strip() else None
     if not cfg.hook_secret:
@@ -79,7 +80,14 @@ async def save_config(db: AsyncSession, *, url: str, public_url: str, owner: str
 
 
 def public_view(cfg: ForgejoConfig) -> dict[str, Any]:
-    return {"url": cfg.url, "public_url": cfg.public_url, "owner": cfg.owner, "has_token": bool(cfg.token_enc)}
+    return {"url": cfg.url, "public_url": cfg.public_url, "owner": cfg.owner, "hook_url": cfg.hook_url, "has_token": bool(cfg.token_enc)}
+
+
+HOOK_PATH = "/api/public/forgejo/hook"
+
+
+def hook_target(cfg: ForgejoConfig) -> str | None:
+    return cfg.hook_url.rstrip("/") + HOOK_PATH if cfg.hook_url else None
 
 
 # --------------------------------------------------------------------------- the client
@@ -190,3 +198,15 @@ class Client:
         if author:
             body["author"] = author
         return await self.request("POST", f"/repos/{repo_path(full_name)}/contents", json=body)
+
+    # ---- webhooks
+
+    async def hooks(self, full_name: str) -> list[dict[str, Any]]:
+        return await self.request("GET", f"/repos/{repo_path(full_name)}/hooks") or []
+
+    async def create_hook(self, full_name: str, url: str, secret: str) -> dict[str, Any]:
+        body = {
+            "type": "forgejo", "active": True, "events": ["push"], "branch_filter": "*",
+            "config": {"url": url, "content_type": "json", "secret": secret},
+        }
+        return await self.request("POST", f"/repos/{repo_path(full_name)}/hooks", json=body)

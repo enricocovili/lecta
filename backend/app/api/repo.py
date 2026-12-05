@@ -4,20 +4,27 @@ for whoever may change the course."""
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import os
 from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db import get_db
+from ..config import config
+from ..db import SessionLocal, get_db
 from ..models import Course, Lesson, LessonPage, LessonRepo
 from ..security.access import Access, private_access
 from ..services import blobs, forgejo
 from ..services import lessons as ls
+from ..services import settings as settings_svc
 from ..services import repo as repo_svc
 
 router = APIRouter(dependencies=[Depends(private_access)])
@@ -61,6 +68,7 @@ async def link_repo(course_id: int, body: LinkIn, acc: Access = Depends(private_
     client = await _client(db)
     try:
         repo = await repo_svc.link_existing(client, body.repo, acc.user.username)
+        await repo_svc.ensure_hook(client, repo["full_name"])
     except (repo_svc.RepoError, forgejo.ForgejoError) as e:
         raise _error(e) from e
     course.repo = repo["full_name"]
@@ -78,6 +86,7 @@ async def create_repo(course_id: int, body: CreateIn, acc: Access = Depends(priv
     client = await _client(db)
     try:
         repo = await repo_svc.create(client, body.name.strip(), course.name, acc.user.username)
+        await repo_svc.ensure_hook(client, repo["full_name"])
     except (repo_svc.RepoError, forgejo.ForgejoError) as e:
         raise _error(e) from e
     course.repo = repo["full_name"]
@@ -162,20 +171,146 @@ async def push_lesson(lesson_id: int, body: PushIn, acc: Access = Depends(privat
     client = await _client(db)
     folder = state.folder if state else repo_svc.lesson_folder(lesson.number, lesson.title)
     stored = state.files if state else {}
-    try:
-        out, files = await repo_svc.push(
-            client, full_name=course.repo, folder=folder, stored=stored, planned=_planned(lesson, folder, stored, pages),
-            title=f"Lezione {lesson.number} – {lesson.title}", username=acc.user.username, force=body.force,
-        )
-    except (repo_svc.RepoError, forgejo.ForgejoError) as e:
-        raise _error(e) from e
-    if out.status == "pushed":
-        row = await db.get(LessonRepo, lesson.id)
-        if row is None:
-            row = LessonRepo(lesson_id=lesson.id, repo=course.repo, folder=folder)
-            db.add(row)
-        row.repo, row.folder, row.files = course.repo, folder, files
-        row.commit, row.pushed_at, row.pushed_by = out.commit, datetime.now().astimezone(), acc.user.id
-        await db.commit()
+    async with course_lock(course.id):
+        try:
+            out, files = await repo_svc.push(
+                client, full_name=course.repo, folder=folder, stored=stored, planned=_planned(lesson, folder, stored, pages),
+                title=f"Lezione {lesson.number} – {lesson.title}", username=acc.user.username, force=body.force,
+            )
+        except (repo_svc.RepoError, forgejo.ForgejoError) as e:
+            raise _error(e) from e
+        if out.status == "pushed":
+            row = await db.get(LessonRepo, lesson.id)
+            if row is None:
+                row = LessonRepo(lesson_id=lesson.id, repo=course.repo, folder=folder)
+                db.add(row)
+            row.repo, row.folder, row.files = course.repo, folder, files
+            row.commit, row.pushed_at, row.pushed_by = out.commit, datetime.now().astimezone(), acc.user.id
+            await db.commit()
     cfg = await forgejo.get_config(db)
     return {**asdict(out), "url": cfg.link(f"{course.repo}/src/branch/main/{folder}")}
+
+
+# --------------------------------------------------------------------------- lessons added in the repository
+
+# One import or push at a time per course (one backend process): a webhook arriving while Lecta pushes waits for the
+# push to record its folder, so the lesson isn't imported back as a new one.
+_locks: dict[int, asyncio.Lock] = {}
+
+
+def course_lock(course_id: int) -> asyncio.Lock:
+    return _locks.setdefault(course_id, asyncio.Lock())
+
+
+async def _import_pdf(client: forgejo.Client, full_name: str, found: repo_svc.Found, max_bytes: int) -> tuple[str, list[float]]:
+    """Download the PDF of a new lesson folder into the blob store: its blob and the ratios of its pages."""
+    if found.size > max_bytes:
+        raise repo_svc.RepoError("PDF troppo grande")
+    data = await client.media(full_name, found.pdf_path)
+    if len(data) > max_bytes:
+        raise repo_svc.RepoError("PDF troppo grande")
+    if not data.startswith(b"%PDF-"):
+        raise repo_svc.RepoError("non è un PDF")
+    d = config.data_dir / "uploads" / "lessons"
+    d.mkdir(parents=True, exist_ok=True)
+    tmp = d / f"repo-{os.urandom(6).hex()}"
+    try:
+        tmp.write_bytes(data)
+        try:
+            ratios = await asyncio.to_thread(ls.pdf_page_ratios, tmp)
+        except ValueError as e:
+            raise repo_svc.RepoError(str(e)) from e
+        return blobs.put_file(tmp, move=True), ratios
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+async def import_new(db: AsyncSession, course: Course) -> dict[str, Any]:
+    """Every lesson folder of the course's repository that Lecta doesn't know becomes a lesson with its PDF as slides.
+    Lessons Lecta has are never changed by what happens in the repository."""
+    client = forgejo.Client(await forgejo.get_config(db))
+    async with course_lock(course.id):
+        known = set((await db.execute(
+            select(LessonRepo.folder).join(Lesson, Lesson.id == LessonRepo.lesson_id).where(Lesson.course_id == course.id, LessonRepo.repo == course.repo)
+        )).scalars())
+        found, skipped = await repo_svc.new_folders(client, course.repo, known)
+        limits = await settings_svc.get_section(db, "uploads")
+        imported = []
+        for f in found:
+            try:
+                blob, ratios = await _import_pdf(client, course.repo, f, limits.max_file_mb * 1024 * 1024)
+            except repo_svc.RepoError as e:
+                skipped.append({"folder": f.folder, "reason": str(e)})
+                continue
+            number = ((await db.execute(select(func.max(Lesson.number)).where(Lesson.course_id == course.id))).scalar_one_or_none() or 0) + 1
+            lesson = Lesson(
+                course_id=course.id, number=number, title=repo_svc.title_from_folder(f.folder),
+                pdf_blob=blob, pdf_name=f.pdf_path.rsplit("/", 1)[-1][:200], pdf_pages=len(ratios),
+            )
+            db.add(lesson)
+            await db.flush()
+            for n, ratio in enumerate(ratios, start=1):
+                db.add(LessonPage(lesson_id=lesson.id, position=n, kind="slide", slide_page=n, ratio=ratio))
+            # Its PDF is the one in the repository: sending the lesson later writes the notes next to it, and the
+            # annotated PDF over it only once something is written on the slides.
+            db.add(LessonRepo(
+                lesson_id=lesson.id, repo=course.repo, folder=f.folder,
+                files={"pdf": {"path": f.pdf_path, "source": f"original:{blob}", "sha": f.pdf_sha}},
+            ))
+            await db.commit()
+            imported.append({"id": lesson.id, "number": number, "title": lesson.title, "folder": f.folder})
+        return {"imported": imported, "skipped": skipped}
+
+
+@router.post("/courses/{course_id}/repo/import")
+async def import_lessons(course_id: int, db: AsyncSession = Depends(get_db)) -> dict:
+    """«Importa dal repo»: the lessons added to the repository by others (the webhook does the same on every push)."""
+    course = await db.get(Course, course_id)
+    if not course.repo:
+        raise HTTPException(status_code=409, detail="La materia non ha un repository (impostazioni della materia)")
+    client = await _client(db)
+    try:
+        await repo_svc.ensure_hook(client, course.repo)
+        return await import_new(db, course)
+    except (repo_svc.RepoError, forgejo.ForgejoError) as e:
+        raise _error(e) from e
+
+
+hook_router = APIRouter(prefix="/public")
+log = logging.getLogger(__name__)
+
+
+@hook_router.post("/forgejo/hook")
+async def forgejo_hook(request: Request, background: BackgroundTasks, db: AsyncSession = Depends(get_db)) -> dict:
+    """Forgejo's push webhook (public, signed with the connection's secret): the courses linked to the repository import
+    their new lessons, after the answer. Pushes made by Lecta itself are ignored."""
+    body = await request.body()
+    cfg = await forgejo.get_config(db)
+    signature = request.headers.get("x-forgejo-signature") or request.headers.get("x-gitea-signature") or ""
+    expected = hmac.new(cfg.hook_secret.encode(), body, hashlib.sha256).hexdigest() if cfg.hook_secret else ""
+    if not expected or not hmac.compare_digest(signature, expected):
+        raise HTTPException(status_code=404, detail="Not Found")
+    try:
+        payload = json.loads(body)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="bad payload") from e
+    full_name = ((payload.get("repository") or {}).get("full_name") or "").lower()
+    if not full_name or repo_svc.made_by_lecta(payload):
+        return {"ok": True, "courses": 0}
+    ids = list((await db.execute(select(Course.id).where(func.lower(Course.repo) == full_name))).scalars())
+    for cid in ids:
+        background.add_task(_import_in_background, cid)
+    return {"ok": True, "courses": len(ids)}
+
+
+async def _import_in_background(course_id: int) -> None:
+    async with SessionLocal() as db:
+        course = await db.get(Course, course_id)
+        if course is None or not course.repo:
+            return
+        try:
+            out = await import_new(db, course)
+            if out["imported"]:
+                log.info("repo %s: imported %d lesson(s) into course %s", course.repo, len(out["imported"]), course.id)
+        except (repo_svc.RepoError, forgejo.ForgejoError) as e:
+            log.warning("repo %s: import failed: %s", course.repo, e)

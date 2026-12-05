@@ -213,3 +213,64 @@ async def push(
     out.commit = (res.get("commit") or {}).get("sha")
     out.commit_url = (res.get("commit") or {}).get("html_url")
     return out, new
+
+
+# --------------------------------------------------------------------------- lessons added in the repository
+
+
+async def ensure_hook(client: forgejo.Client, full_name: str) -> bool:
+    """Forgejo tells Lecta about every push (when the connection has a webhook address); True when one was added."""
+    target = forgejo.hook_target(client.cfg)
+    if not target:
+        return False
+    for h in await client.hooks(full_name):
+        if (h.get("config") or {}).get("url") == target:
+            return False
+    await client.create_hook(full_name, target, client.cfg.hook_secret)
+    return True
+
+
+def title_from_folder(folder: str) -> str:
+    """«07-trasformata-di-fourier» → «Trasformata di fourier»."""
+    name = re.sub(r"^\d+[-_ .]*", "", folder.rsplit("/", 1)[-1]) or folder.rsplit("/", 1)[-1]
+    name = re.sub(r"[-_]+", " ", name).strip()
+    return (name[:1].upper() + name[1:])[:300] or "Lezione"
+
+
+def made_by_lecta(payload: dict[str, Any]) -> bool:
+    """A push whose commits are all Lecta's own (its folders are known once the push returns)."""
+    commits = payload.get("commits") or []
+    return bool(commits) and all(((c.get("author") or {}).get("email") or "") == COMMITTER_EMAIL for c in commits)
+
+
+@dataclass
+class Found:
+    folder: str
+    pdf_path: str
+    pdf_sha: str
+    size: int
+
+
+async def new_folders(client: forgejo.Client, full_name: str, known: set[str]) -> tuple[list[Found], list[dict[str, str]]]:
+    """The lesson folders of the repository that Lecta doesn't know, with their PDF (the first one, by name); and those
+    skipped, with why."""
+    repo = await client.get_repo(full_name)
+    if repo is None:
+        raise RepoError(f"Il repository {full_name} non esiste più o l'account di Lecta non lo vede")
+    if repo.get("empty"):
+        return [], []
+    branch = repo.get("default_branch") or "main"
+    listing = await client.contents(full_name, LESSONS_DIR, ref=branch)
+    if not isinstance(listing, list):
+        return [], []
+    found, skipped = [], []
+    for entry in sorted((e for e in listing if e.get("type") == "dir"), key=lambda e: e["name"]):
+        if entry["path"] in known:
+            continue
+        files = await client.contents(full_name, entry["path"], ref=branch)
+        pdfs = sorted((f for f in files or [] if f.get("type") == "file" and f["name"].lower().endswith(".pdf")), key=lambda f: f["name"])
+        if not pdfs:
+            skipped.append({"folder": entry["path"], "reason": "nessun PDF"})
+            continue
+        found.append(Found(entry["path"], pdfs[0]["path"], pdfs[0]["sha"], int(pdfs[0].get("size") or 0)))
+    return found, skipped

@@ -12,6 +12,7 @@ lessons of their own). Lecta is the place where the notes are written; the repos
 | Indirizzo pubblico | what people open (`https://git.example.com`): the links Lecta shows |
 | Proprietario | an organisation the new repositories go under; empty: the account of the token |
 | Token | an access token of the account Lecta writes as (a bot user is best), with read and write on repositories and user |
+| Indirizzo di Lecta per Forgejo | where Forgejo reaches Lecta for the webhook (`http://lecta-frontend:4321` on a shared network); empty: no webhook |
 
 The token is stored encrypted (`appsecrets`, like the providers' keys) in the `forgejo` settings row, which is not one
 of the generic settings sections: `/api/forgejo` never sends it back, only `has_token`. Saving without a token keeps the
@@ -60,3 +61,27 @@ something is waiting to be sent (`GET /api/lessons/{id}/repo` → `pending`).
   never imported into the lesson's notes.
 
 A lesson moved to a course with another repository starts afresh in that one.
+
+## Lessons added in the repository
+
+A classmate adds a lesson by pushing a folder under `lezioni/` with the slides' PDF in it. Lecta makes a lesson of
+every folder it doesn't know (one it neither sent nor imported for this course and repository): its slides are the
+folder's PDF (the first by name; the folder's other files are ignored), its title the folder's name without the
+leading number («07-trasformata-di-fourier» → «Trasformata di fourier»). A folder without a PDF, with a PDF that isn't
+one or that is over the upload limit is skipped, and listed. **Lessons Lecta already has never change**: their notes
+are written in Lecta only.
+
+* **«Importa dal repo»** on the course page (whoever may change the course; `POST /api/courses/{id}/repo/import`).
+* **The webhook**: with «Indirizzo di Lecta per Forgejo» set, creating or linking a repository (and the button) adds
+  a push webhook to it, signed with a secret made when the connection is first saved. `POST /api/public/forgejo/hook`
+  is public but answers 404 to anything not signed with it (HMAC-SHA256 of the body, `X-Forgejo-Signature`); a valid
+  push makes every course linked to that repository import, after the answer. Pushes whose commits are all Lecta's
+  own (author `lecta@noreply.invalid`) are ignored, and an import and a push of the same course never run at the same
+  time (one lock per course: the backend is one process), so a lesson Lecta just sent isn't imported back.
+
+An imported lesson remembers that its PDF is the repository's file: «Invia al repo» writes `appunti.md` next to it,
+leaves the PDF alone while nothing is written on the slides, and replaces it with the annotated one (same path) once
+something is. A classmate's `appunti.md` already in the folder is a conflict the first time, as above.
+
+On Forgejo, the webhook needs Lecta's host in `[webhook] ALLOWED_HOST_LIST` (Forgejo refuses private addresses by
+default), e.g. `FORGEJO__webhook__ALLOWED_HOST_LIST: lecta-frontend`.

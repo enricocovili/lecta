@@ -18,6 +18,7 @@ class ForgejoIn(BaseModel):
     public_url: str = Field("", max_length=500)
     owner: str = Field("", max_length=100)
     token: str | None = Field(None, max_length=500)  # None: keep the stored one; "": remove it
+    hook_url: str = Field("", max_length=500)
 
 
 @router.get("/forgejo")
@@ -28,7 +29,7 @@ async def get_forgejo(db: AsyncSession = Depends(get_db)) -> dict:
 @router.put("/forgejo")
 async def put_forgejo(body: ForgejoIn, db: AsyncSession = Depends(get_db)) -> dict:
     try:
-        cfg = await forgejo.save_config(db, url=body.url, public_url=body.public_url, owner=body.owner, token=body.token)
+        cfg = await forgejo.save_config(db, url=body.url, public_url=body.public_url, owner=body.owner, token=body.token, hook_url=body.hook_url)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
     return forgejo.public_view(cfg)

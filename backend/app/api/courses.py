@@ -51,6 +51,7 @@ def course_out(c: Course, acc: Access, owner: str | None) -> dict[str, Any]:
         "language": c.language,
         "tags": c.tags,
         "description": c.description,
+        "repo": c.repo,
         "created_at": c.created_at,
         "updated_at": c.updated_at,
     }

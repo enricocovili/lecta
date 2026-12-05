@@ -1,6 +1,6 @@
 // The page of a course: its lessons and their labs, and the course's settings.
 import { useState } from "react";
-import { del, fmtDate, get } from "../lib/api";
+import { del, fmtDate, get, post } from "../lib/api";
 import { otherOwner, type Role } from "../lib/roles";
 import CourseSettings from "./CourseSettings";
 import { Icon } from "./icons";
@@ -8,7 +8,7 @@ import LessonStatusPill, { type LessonStatus } from "./lessons/LessonStatus";
 import { NewLessonButton } from "./lessons/NewLesson";
 import { CoursePill } from "./pagekit";
 import type { Course, TreeCourse } from "./types";
-import { Confirm, Empty, ErrorBox, Loading, Modal, useApi } from "./ui";
+import { Confirm, Empty, ErrorBox, Loading, Modal, toast, toastError, useApi } from "./ui";
 
 interface LessonRow {
   id: number;
@@ -29,6 +29,7 @@ export default function CourseOverview({ courseId, userId }: { courseId: number;
   const lessons = useApi(() => get<LessonRow[]>(`/api/lessons?course_id=${courseId}`), [courseId]);
   const [settings, setSettings] = useState(false);
   const [toDelete, setToDelete] = useState<LessonRow | null>(null);
+  const [importing, setImporting] = useState(false);
 
   if (course.error) return <ErrorBox error={course.error} />;
   const c = course.data;
@@ -48,6 +49,31 @@ export default function CourseOverview({ courseId, userId }: { courseId: number;
           </div>
         </div>
         <div className="row co-actions">
+          {canWrite && c.repo && (
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={importing}
+              data-testid="repo-import"
+              title={`Importa le lezioni aggiunte da altri in ${c.repo} (cartelle di lezioni/ con un PDF)`}
+              onClick={async () => {
+                setImporting(true);
+                try {
+                  const r = await post<{ imported: { title: string }[]; skipped: { folder: string; reason: string }[] }>(`/api/courses/${courseId}/repo/import`);
+                  const skipped = r.skipped.length ? ` · saltate: ${r.skipped.map((s) => `${s.folder.split("/").pop()} (${s.reason})`).join(", ")}` : "";
+                  toast((r.imported.length ? `Importate: ${r.imported.map((l) => l.title).join(", ")}` : "Nessuna lezione nuova nel repository") + skipped);
+                  if (r.imported.length) await lessons.reload();
+                } catch (e) {
+                  toastError(e);
+                } finally {
+                  setImporting(false);
+                }
+              }}
+            >
+              <Icon name={importing ? "loader" : "download"} className={importing ? "spin" : ""} />
+              <span className="wsb-lbl">Importa dal repo</span>
+            </button>
+          )}
           {canWrite && (
             <button type="button" className="btn ghost icon" onClick={() => setSettings(true)} aria-label="Impostazioni della materia" title="Impostazioni della materia">
               <Icon name="sliders" />

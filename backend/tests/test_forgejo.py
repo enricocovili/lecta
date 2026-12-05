@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 import pytest_asyncio
 from app.services import forgejo
@@ -36,7 +38,7 @@ async def connect(admin, **extra) -> None:
 async def test_token_is_write_only_and_encrypted(admin, db, fake):
     await connect(admin)
     view = (await admin.get("/api/forgejo")).json()
-    assert view == {"url": "http://forgejo:3000", "public_url": "https://git.example.com", "owner": "", "has_token": True}
+    assert view == {"url": "http://forgejo:3000", "public_url": "https://git.example.com", "owner": "", "hook_url": "", "has_token": True}
     from app.models import Setting
 
     stored = (await db.get(Setting, forgejo.KEY)).value
@@ -150,14 +152,14 @@ async def test_repo_of_a_course_readers_see_owners_change(admin, editor, viewer,
 # --------------------------------------------------------------------------- «Invia al repo»
 
 
-async def lesson_in_repo(admin, fake, title="Trasformata di Fourier"):
+async def lesson_in_repo(admin, fake, title="Trasformata di Fourier", **conn):
     from .test_lessons import new_lesson
 
-    await connect(admin)
-    course, lesson = await new_lesson(admin, title=title, n=2, course_name=f"Segnali {len(fake.repos)}")
-    assert (await admin.post(f"/api/courses/{course['id']}/repo", json={"name": f"segnali{len(fake.repos)}"})).status_code == 200
-    full = next(iter(fake.repos.values())).full_name
-    return course, lesson, fake.repos[full]
+    await connect(admin, **conn)
+    name = f"segnali-{uuid.uuid4().hex[:8]}"  # the courses of earlier tests stay in the database, linked to theirs
+    course, lesson = await new_lesson(admin, title=title, n=2, course_name=name)
+    assert (await admin.post(f"/api/courses/{course['id']}/repo", json={"name": name})).status_code == 200
+    return course, lesson, fake.repos[f"lecta-bot/{name}"]
 
 
 async def push(admin, lesson, force=False):
@@ -265,3 +267,90 @@ async def test_push_needs_a_repo_and_the_right_to_change(admin, viewer, fake):
     r = await admin.post(f"/api/lessons/{lesson['id']}/repo/push", json={})
     assert r.status_code == 409 and "non ha un repository" in r.json()["detail"]
     assert (await viewer.post(f"/api/lessons/{lesson['id']}/repo/push", json={})).status_code == 403
+
+
+# --------------------------------------------------------------------------- lessons added in the repository
+
+
+def classmate_pdf(n=2) -> bytes:
+    from .test_lessons import slides_pdf
+
+    return slides_pdf(n)
+
+
+@pytest.mark.asyncio
+async def test_import_makes_lessons_of_new_folders_only(admin, fake):
+    _, lesson, repo = await lesson_in_repo(admin, fake, title="Prima lezione")
+    await push(admin, lesson)
+    course_id = lesson["course_id"]
+    fake.commit(repo.full_name, {
+        "lezioni/02-convoluzione/Slide Convoluzione.pdf": classmate_pdf(3),
+        "lezioni/02-convoluzione/appunti.md": b"# di un compagno\n",
+        "lezioni/03-vuota/appunti.md": b"senza pdf\n",
+        "lezioni/04-rotta/slide.pdf": b"%PDF-1.4 rotto",
+        "README.md": b"altro",
+    })
+    out = (await admin.post(f"/api/courses/{course_id}/repo/import")).json()
+    assert [(l["number"], l["title"], l["folder"]) for l in out["imported"]] == [(2, "Convoluzione", "lezioni/02-convoluzione")]
+    assert {s["folder"]: s["reason"] for s in out["skipped"]}.keys() == {"lezioni/03-vuota", "lezioni/04-rotta"}
+    new = (await admin.get(f"/api/lessons/{out['imported'][0]['id']}")).json()
+    assert new["pdf_pages"] == 3 and len(new["pages"]) == 3 and new["pdf_name"] == "Slide Convoluzione.pdf"
+    # Lecta's own lesson wasn't imported back, and importing again finds nothing new.
+    assert (await admin.post(f"/api/courses/{course_id}/repo/import")).json()["imported"] == []
+
+    # Sending the imported lesson: its PDF in the repository is untouched while nothing is written on it…
+    n = len(repo.commits)
+    out = await push(admin, new)
+    assert out["status"] == "conflict"  # the classmate's appunti.md is there already
+    out = await push(admin, new, force=True)
+    assert out["sent"] == [{"path": "lezioni/02-convoluzione/appunti.md", "action": "update"}] and len(repo.commits) == n + 1
+    # …and the annotated PDF replaces it, in its place, once something is.
+    from .test_lessons import stroke
+
+    await admin.put(f"/api/lessons/{new['id']}/pages/{new['pages'][0]['id']}", json={"ink": [stroke()]})
+    out = await push(admin, new)
+    assert out["sent"] == [{"path": "lezioni/02-convoluzione/Slide Convoluzione.pdf", "action": "update"}]
+
+
+def signed(body: bytes, secret: str) -> dict:
+    import hashlib
+    import hmac
+
+    return {"x-forgejo-signature": hmac.new(secret.encode(), body, hashlib.sha256).hexdigest(), "content-type": "application/json"}
+
+
+@pytest.mark.asyncio
+async def test_webhook_imports_after_a_classmates_push(admin, anon, db, fake):
+    import json
+
+    from app.models import Setting
+
+    _, lesson, repo = await lesson_in_repo(admin, fake, title="Hook", hook_url="http://lecta-frontend:4321")
+    # Making the repository registered Lecta's webhook, once.
+    hooks = fake.hooks[repo.full_name]
+    assert [h["config"]["url"] for h in hooks] == ["http://lecta-frontend:4321/api/public/forgejo/hook"]
+    await admin.post(f"/api/courses/{lesson['course_id']}/repo/import")
+    assert len(fake.hooks[repo.full_name]) == 1
+    secret = (await db.get(Setting, forgejo.KEY)).value["hook_secret"]
+    assert hooks[0]["config"]["secret"] == secret
+
+    fake.commit(repo.full_name, {"lezioni/09-dal-compagno/slide.pdf": classmate_pdf(1)})
+    payload = json.dumps({"repository": {"full_name": repo.full_name.upper()}, "commits": [{"author": {"email": "mario@example.com"}}]}).encode()
+    # Unsigned or wrongly signed: as if the route didn't exist.
+    assert (await anon.post("/api/public/forgejo/hook", content=payload, headers={"content-type": "application/json"})).status_code == 404
+    assert (await anon.post("/api/public/forgejo/hook", content=payload, headers=signed(payload, "wrong"))).status_code == 404
+    # Lecta's own pushes are ignored.
+    own = json.dumps({"repository": {"full_name": repo.full_name}, "commits": [{"author": {"email": "lecta@noreply.invalid"}}]}).encode()
+    assert (await anon.post("/api/public/forgejo/hook", content=own, headers=signed(own, secret))).json() == {"ok": True, "courses": 0}
+    r = await anon.post("/api/public/forgejo/hook", content=payload, headers=signed(payload, secret))
+    assert r.json() == {"ok": True, "courses": 1}
+    titles = [l["title"] for l in (await admin.get(f"/api/lessons?course_id={lesson['course_id']}")).json()]
+    assert "Dal compagno" in titles
+
+
+@pytest.mark.asyncio
+async def test_import_needs_a_repo_and_the_right_to_change(admin, viewer, fake):
+    _, lesson, _ = await lesson_in_repo(admin, fake, title="Permessi")
+    assert (await viewer.post(f"/api/courses/{lesson['course_id']}/repo/import")).status_code == 403
+    await admin.delete(f"/api/courses/{lesson['course_id']}/repo")
+    assert (await admin.post(f"/api/courses/{lesson['course_id']}/repo/import")).status_code == 409

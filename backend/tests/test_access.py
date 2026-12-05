@@ -58,6 +58,7 @@ EDITOR = """
     POST   /api/courses/{course_id}/repo
     DELETE /api/courses/{course_id}/repo
     POST   /api/lessons/{lesson_id}/repo/push
+    POST   /api/courses/{course_id}/repo/import
     POST   /api/courses
     PATCH  /api/courses/{course_id}
     POST   /api/courses/{course_id}/delete

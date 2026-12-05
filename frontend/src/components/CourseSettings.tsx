@@ -86,7 +86,7 @@ export default function CourseSettings({ course, onSaved }: { course: Course; on
         </button>
       </div>
 
-      <CourseRepo course={course} />
+      <CourseRepo course={course} onChange={onSaved} />
 
       <div className="section-label">Zona pericolosa</div>
       <div className="card pg-pad pg-danger-zone">
@@ -130,7 +130,7 @@ interface RepoState {
 }
 
 // The course's repository on Forgejo (docs/REPOSITORY.md): made here, or an existing one linked.
-function CourseRepo({ course }: { course: Course }) {
+function CourseRepo({ course, onChange }: { course: Course; onChange: () => void }) {
   const [state, setState] = useState<RepoState | null>(null);
   const [name, setName] = useState(course.slug);
   const [existing, setExisting] = useState("");
@@ -146,6 +146,7 @@ function CourseRepo({ course }: { course: Course }) {
     try {
       setState(await f());
       toast(done);
+      onChange();
     } catch (e) {
       toastError(e);
     } finally {

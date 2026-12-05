@@ -12,5 +12,5 @@ def extra_routers() -> list[APIRouter]:
         settings.router, providers.router, costs.router,
         chat.router, search.router,
         lessons.router, lessons.shares_router, labs.router, shared.router, passkeys.router,
-        invites.admin_router, invites.router, users.router, forgejo.router, repo.router,
+        invites.admin_router, invites.router, users.router, forgejo.router, repo.router, repo.hook_router,
     ]
