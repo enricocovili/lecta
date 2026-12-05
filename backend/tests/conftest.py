@@ -1,9 +1,8 @@
 """Test fixtures.
 
 Tests run inside the backend container (see scripts/test.sh): they use a
-throw-away database `lecta_test_<pid>` on the same Postgres server, a temporary
-data dir, and a private sub-directory of the shared latex volume, so the real
-compile service is exercised over its unix socket.
+throw-away database `lecta_test_<pid>` on the same Postgres server and a temporary
+data dir.
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ import asyncpg
 _RUN = uuid.uuid4().hex[:8]
 _TEST_DB = f"lecta_test_{_RUN}"
 _DATA = Path(tempfile.mkdtemp(prefix="lecta-test-data-"))
-_LATEX = Path(os.environ.get("LECTA_LATEX_ROOT", "/latex-work")) / f"test-{_RUN}"
 
 
 def _base_dsn() -> str:
@@ -33,7 +31,6 @@ def _base_dsn() -> str:
 _ADMIN_DSN = _base_dsn()
 os.environ["LECTA_DATABASE_URL"] = _ADMIN_DSN.rsplit("/", 1)[0].replace("postgresql://", "postgresql+asyncpg://") + "/" + _TEST_DB
 os.environ["LECTA_DATA_DIR"] = str(_DATA)
-os.environ["LECTA_LATEX_WORK"] = str(_LATEX)
 os.environ["LECTA_COOKIE_SECURE"] = "never"
 
 # Reload config with the test environment before anything imports the engine.
@@ -41,7 +38,6 @@ import app.config as _cfg  # noqa: E402
 
 _cfg.Config.database_url_override = os.environ["LECTA_DATABASE_URL"]
 _cfg.Config.data_dir = _DATA
-_cfg.Config.latex_work_dir = _LATEX
 _cfg.Config.cookie_secure = "never"
 
 import httpx  # noqa: E402
@@ -73,7 +69,6 @@ def _drop_db() -> None:
 
 
 def pytest_sessionstart(session) -> None:  # noqa: ANN001
-    _LATEX.mkdir(parents=True, exist_ok=True)
     _create_db()
 
 
@@ -82,7 +77,6 @@ def pytest_sessionfinish(session, exitstatus) -> None:  # noqa: ANN001
         _drop_db()
     finally:
         shutil.rmtree(_DATA, ignore_errors=True)
-        shutil.rmtree(_LATEX, ignore_errors=True)
 
 
 ADMIN_USER = "admin"
