@@ -34,3 +34,29 @@ PDFs are kept in **Git LFS**. Forgejo's files API writes a file as an LFS pointe
 in the branch says so, so the first commit of a new repository is `.gitattributes` alone
 (`*.pdf filter=lfs diff=lfs merge=lfs -text`), then the README; linking an existing repository adds the rule (one commit)
 when it is missing. Commits carry the Lecta user as author (`lecta@noreply.invalid`); the committer is the token's account.
+
+## «Invia al repo» (a lesson's top bar, owners)
+
+The button sends the lesson to `lezioni/NN-titolo/` in its course's repository (the folder is chosen the first time and
+kept: renaming the lesson doesn't move it), in **one commit** authored by the user:
+
+* `appunti.md`: the typed notes, under a heading per slide (the «Appunti (.md)» download);
+* `slide.pdf`: **the slides as uploaded when nothing is written on any page**, else the annotated PDF (slides and added
+  pages in order, with strokes and typed text: the «PDF con le tue scritte» download). A lesson with no slides and
+  nothing written has no PDF.
+
+**Only what changed is sent.** `lesson_repo` keeps, per file, its path, the hash of what it was made from (`source`:
+the notes' text; the slides' blob, or the slides with every page's order and strokes) and the git blob it got. Pressing
+the button compares the sources first, so the annotated PDF is drawn only when the ink changed, and nothing at all is
+committed when nothing changed. The editor saves what is still unsaved before sending; the button shows a dot when
+something is waiting to be sent (`GET /api/lessons/{id}/repo` → `pending`).
+
+**Changes made in the repository.** Before writing, Lecta lists the lesson's folder on Forgejo:
+
+* a file Lecta is about to write that was changed (or deleted) there since Lecta's last commit, or that exists without
+  Lecta having written it, is a **conflict**: nothing is committed and a dialog lists the files; «Invia comunque»
+  sends again with `force` (the other version stays in the repository's history);
+* a file changed there that Lecta has no new version of is left as it is (`kept`): changes made in the repository are
+  never imported into the lesson's notes.
+
+A lesson moved to a course with another repository starts afresh in that one.

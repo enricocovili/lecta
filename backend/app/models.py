@@ -195,6 +195,23 @@ class LessonPlace(Base):
     page_id: Mapped[int] = mapped_column(ForeignKey("lesson_pages.id", ondelete="CASCADE"))
 
 
+class LessonRepo(Base):
+    """What a lesson last sent to its course's repository (docs/REPOSITORY.md): the folder and, per file, where it is, the
+    hash of what it was made from (`source`) and its git blob (`sha`), so «Invia al repo» sends only what changed and sees
+    what others changed in the repository meanwhile."""
+
+    __tablename__ = "lesson_repo"
+
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True)
+    repo: Mapped[str] = mapped_column(String(200))  # the course's repository when it was sent
+    folder: Mapped[str] = mapped_column(String(300))  # "lezioni/03-trasformata-di-fourier"
+    # {"notes": {path, source, sha}, "pdf": {path, source, sha}}
+    files: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    commit: Mapped[str | None] = mapped_column(String(64))
+    pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pushed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
 class LessonShare(Base):
     """A link to a lesson that works without signing in: read-only, or with the right to edit notes and strokes.
     One link per mode and lesson; revoking is deleting the row."""

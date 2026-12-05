@@ -145,3 +145,123 @@ async def test_repo_of_a_course_readers_see_owners_change(admin, editor, viewer,
     assert (await editor.post(url, json={"name": "segnali"})).status_code == 200
     assert (await viewer.get(url)).json()["repo"] == "lecta-bot/segnali"
     assert (await viewer.delete(url)).status_code == 403
+
+
+# --------------------------------------------------------------------------- «Invia al repo»
+
+
+async def lesson_in_repo(admin, fake, title="Trasformata di Fourier"):
+    from .test_lessons import new_lesson
+
+    await connect(admin)
+    course, lesson = await new_lesson(admin, title=title, n=2, course_name=f"Segnali {len(fake.repos)}")
+    assert (await admin.post(f"/api/courses/{course['id']}/repo", json={"name": f"segnali{len(fake.repos)}"})).status_code == 200
+    full = next(iter(fake.repos.values())).full_name
+    return course, lesson, fake.repos[full]
+
+
+async def push(admin, lesson, force=False):
+    r = await admin.post(f"/api/lessons/{lesson['id']}/repo/push", json={"force": force})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.mark.asyncio
+async def test_push_sends_only_what_changed(admin, fake):
+    from .test_lessons import stroke
+
+    _, lesson, repo = await lesson_in_repo(admin, fake)
+    folder = "lezioni/01-trasformata-di-fourier"
+    st = (await admin.get(f"/api/lessons/{lesson['id']}/repo")).json()
+    assert st["folder"] == folder and st["pending"] == ["appunti.md", "slide.pdf"] and st["pushed_at"] is None
+
+    # First time: notes and the slides as uploaded (nothing written on them), the PDF in LFS.
+    out = await push(admin, lesson)
+    assert out["status"] == "pushed" and out["sent"] == [{"path": f"{folder}/appunti.md", "action": "create"}, {"path": f"{folder}/slide.pdf", "action": "create"}]
+    from app.services import blobs
+
+    original = blobs.read_bytes(await _pdf_blob(lesson["id"]))
+    assert repo.lfs[f"{folder}/slide.pdf"] == original
+    assert repo.files[f"{folder}/slide.pdf"].startswith(b"version https://git-lfs")
+    assert repo.commits[-1]["message"] == "Lezione 1 – Trasformata di Fourier: appunti.md, slide.pdf"
+    assert repo.commits[-1]["author"]["name"] == "admin"
+    assert (await admin.get(f"/api/lessons/{lesson['id']}/repo")).json()["pending"] == []
+
+    # Nothing changed: no commit.
+    n = len(repo.commits)
+    assert (await push(admin, lesson))["status"] == "unchanged" and len(repo.commits) == n
+
+    # Notes typed: only appunti.md.
+    page = lesson["pages"][0]
+    await admin.put(f"/api/lessons/{lesson['id']}/pages/{page['id']}", json={"notes": "La trasformata di una gaussiana è una gaussiana."})
+    out = await push(admin, lesson)
+    assert out["sent"] == [{"path": f"{folder}/appunti.md", "action": "update"}]
+    assert "gaussiana" in repo.files[f"{folder}/appunti.md"].decode()
+
+    # Something drawn: the PDF becomes the annotated one (renaming the lesson doesn't move its folder).
+    await admin.patch(f"/api/lessons/{lesson['id']}", json={"title": "Fourier"})
+    await admin.put(f"/api/lessons/{lesson['id']}/pages/{page['id']}", json={"ink": [stroke()]})
+    out = await push(admin, lesson)
+    assert out["sent"] == [{"path": f"{folder}/appunti.md", "action": "update"}, {"path": f"{folder}/slide.pdf", "action": "update"}]
+    annotated = repo.lfs[f"{folder}/slide.pdf"]
+    assert annotated.startswith(b"%PDF") and annotated != original
+    assert (await push(admin, lesson))["status"] == "unchanged"
+
+
+async def _pdf_blob(lesson_id: int) -> str:
+    from app.db import SessionLocal
+    from app.models import Lesson
+
+    async with SessionLocal() as s:
+        return (await s.get(Lesson, lesson_id)).pdf_blob
+
+
+@pytest.mark.asyncio
+async def test_push_warns_before_writing_over_a_change_made_in_the_repo(admin, fake):
+    _, lesson, repo = await lesson_in_repo(admin, fake, title="Campionamento")
+    folder = "lezioni/01-campionamento"
+    await push(admin, lesson)
+    # A classmate fixes a typo in the notes on Forgejo.
+    fake.commit(repo.full_name, {f"{folder}/appunti.md": b"# Campionamento\n\ncorretto da un compagno\n"})
+    page = lesson["pages"][1]
+    await admin.put(f"/api/lessons/{lesson['id']}/pages/{page['id']}", json={"notes": "Nyquist"})
+    n = len(repo.commits)
+    out = await push(admin, lesson)
+    assert out["status"] == "conflict" and out["conflicts"] == [{"path": f"{folder}/appunti.md", "reason": "modificato nel repository"}]
+    assert len(repo.commits) == n and b"compagno" in repo.files[f"{folder}/appunti.md"]
+    # Sent anyway when the user confirms (the classmate's version stays in the history).
+    out = await push(admin, lesson, force=True)
+    assert out["status"] == "pushed" and b"Nyquist" in repo.files[f"{folder}/appunti.md"]
+
+
+@pytest.mark.asyncio
+async def test_push_leaves_alone_what_lecta_did_not_change(admin, fake):
+    _, lesson, repo = await lesson_in_repo(admin, fake, title="Filtri")
+    folder = "lezioni/01-filtri"
+    await push(admin, lesson)
+    fake.commit(repo.full_name, {f"{folder}/appunti.md": b"riscritto da un compagno\n"})
+    out = await push(admin, lesson)
+    assert out["status"] == "unchanged" and out["kept"] == [f"{folder}/appunti.md"]
+    assert repo.files[f"{folder}/appunti.md"] == b"riscritto da un compagno\n"
+
+
+@pytest.mark.asyncio
+async def test_push_does_not_overwrite_files_lecta_never_wrote(admin, fake):
+    _, lesson, repo = await lesson_in_repo(admin, fake, title="Modulazione")
+    folder = "lezioni/01-modulazione"
+    fake.commit(repo.full_name, {f"{folder}/appunti.md": b"di un compagno\n"})
+    out = await push(admin, lesson)
+    assert out["status"] == "conflict" and out["conflicts"][0]["reason"] == "già presente nel repository, non scritto da Lecta"
+    assert repo.files[f"{folder}/appunti.md"] == b"di un compagno\n"
+
+
+@pytest.mark.asyncio
+async def test_push_needs_a_repo_and_the_right_to_change(admin, viewer, fake):
+    from .test_lessons import new_lesson
+
+    await connect(admin)
+    _, lesson = await new_lesson(admin, title="Senza repo", n=1, course_name="Senza repo")
+    assert (await admin.get(f"/api/lessons/{lesson['id']}/repo")).json() == {"repo": None}
+    r = await admin.post(f"/api/lessons/{lesson['id']}/repo/push", json={})
+    assert r.status_code == 409 and "non ha un repository" in r.json()["detail"]
+    assert (await viewer.post(f"/api/lessons/{lesson['id']}/repo/push", json={})).status_code == 403

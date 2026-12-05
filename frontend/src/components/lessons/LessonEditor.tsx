@@ -8,6 +8,7 @@ import Pop from "../assistant/Pop";
 import { Confirm, Seg, toast, toastError, useLocalStorage } from "../ui";
 import { FindBar, selectedWords, useLessonFind } from "./FindBar";
 import { clampZoom, stepZoom, useGestures, ZOOM_MAX, ZOOM_MIN, type GestureOptions } from "./gestures";
+import { RepoPushButton, useRepoPush } from "./RepoPush";
 import ShareDialog from "./ShareDialog";
 import SlideAsk from "./SlideAsk";
 import { COLORS, HL_COLORS, HL_WIDTHS, PEN_WIDTHS, TEXT_SIZES, type Rect, type Stroke, type Tool } from "./ink";
@@ -200,6 +201,8 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
   const save = useCallback(async () => {
     if (!(await flushAll())) toastError(new Error("Non riesco a salvare: riprovo appena torna la connessione"));
   }, [flushAll]);
+  // «Invia al repo»: owners of a lesson whose course has a repository (docs/REPOSITORY.md).
+  const repoPush = useRepoPush(lesson.id, owner && inApp, flushAll);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   const goTo = useCallback((index: number) => {
@@ -464,6 +467,7 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
               Entrambi (ZIP)
             </a>
           </Pop>
+          <RepoPushButton push={repoPush} className="les-wide" />
           {(owner || (inApp && lesson.lab) || labHref) && (
             <a
               className="btn ghost"
@@ -505,6 +509,12 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
               <Icon name="archive" />
               Scarica entrambi (ZIP)
             </a>
+            {repoPush.visible && (
+              <button type="button" onClick={() => void repoPush.send()} className="les-narrow" disabled={repoPush.busy}>
+                <Icon name="upload" />
+                Invia al repo{repoPush.pending ? " •" : ""}
+              </button>
+            )}
             {shares && (
               <button type="button" onClick={() => setShowShare(true)} className="les-narrow">
                 <Icon name="link" />
@@ -765,6 +775,7 @@ export function Editor({ lesson, access, source, labHref, admin = false }: { les
           onClose={() => setAskRemove(null)}
         />
       )}
+      {repoPush.dialog}
       {showShare && <ShareDialog lessonId={lesson.id} onChange={(n) => setHasShares(n > 0)} onClose={() => setShowShare(false)} />}
     </div>
   );
