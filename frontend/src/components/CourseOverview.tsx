@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { del, fmtDate, get, post } from "../lib/api";
 import { otherOwner, type Role } from "../lib/roles";
+import CourseDispensa from "./CourseDispensa";
 import CourseSettings from "./CourseSettings";
 import { Icon } from "./icons";
 import LessonStatusPill, { type LessonStatus } from "./lessons/LessonStatus";
@@ -81,6 +82,8 @@ export default function CourseOverview({ courseId, userId }: { courseId: number;
           )}
         </div>
       </div>
+
+      {c.repo && <CourseDispensa courseId={courseId} />}
 
       <section aria-labelledby="co-lessons">
         <div className="section-label">

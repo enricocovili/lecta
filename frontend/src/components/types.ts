@@ -29,3 +29,15 @@ export interface TreeCourse {
   /** The user may change it (and add lessons to it). */
   can_write?: boolean;
 }
+
+/** A course's dispensa as it is now in its repository (docs/REPOSITORY.md, «La dispensa»). */
+export interface Dispensa {
+  id: string; // the version, for the PDF's address (dispensa.pdf?v=id)
+  source: "release" | "branch";
+  version: string; // the release's tag, or the short commit
+  title: string;
+  date: string | null;
+  size: number;
+  file: string;
+  url: string; // on Forgejo
+}
