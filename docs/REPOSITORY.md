@@ -86,6 +86,35 @@ something is. A classmate's `appunti.md` already in the folder is a conflict the
 On Forgejo, the webhook needs Lecta's host in `[webhook] ALLOWED_HOST_LIST` (Forgejo refuses private addresses by
 default), e.g. `FORGEJO__webhook__ALLOWED_HOST_LIST: lecta-frontend`.
 
+## La dispensa
+
+A course's dispensa is the PDF compiled from the LaTeX in `dispensa/` of its repository. Lecta shows the one it finds
+now, asking Forgejo each time (`GET /api/courses/{id}/dispensa`, for whoever reads the course; `null` without one):
+
+1. the first `.pdf` file, by name, of the repository's **latest release** (Forgejo's `releases/latest`: drafts and
+   pre-releases don't count, so a pre-release is a way to try a build without showing it);
+2. else, while there is no release with a PDF, the first PDF in `dispensa/` on the default branch.
+
+The answer says where it came from (`source`: release | branch), the version (the tag, or the short commit that last
+changed the file), its title, date, size, file name, the link to it on Forgejo, and an `id` naming that version.
+
+`GET /api/courses/{id}/dispensa.pdf` serves the PDF (`?download=1` as an attachment). Readers may have no Forgejo
+account, so Lecta downloads it with its token and **keeps one copy per course**, under `DATA_DIR/dispensa/`, named after
+the version: a new version is downloaded once, the next time it is asked for, and replaces it. With `?v=<id>` the copy
+Lecta has is served without asking Forgejo (pdf.js reads a PDF in several range requests); a `v` whose copy is gone
+gets the current one. A release's file is fetched from the web side (`/attachments/{uuid}` with the token: the API's
+`releases/{id}/assets/{id}` only describes it); a file on the branch through `media/`, which resolves LFS.
+
+### Compiling it on Forgejo Actions
+
+[`dispensa-workflow.yml`](dispensa-workflow.yml), committed to a course's repository as `.forgejo/workflows/dispensa.yml`
+(and Actions turned on for that repository: its settings → Units, or `has_actions: true`), compiles `dispensa/main.tex`
+with `latexmk -pdf` on every push to `main` that changes `dispensa/` (or by hand), then publishes a release
+`dispensa-YYYYMMDD-HHMMSS` with the PDF attached as `<repository>.pdf` and the commit's subject and page count as its
+notes, and deletes the releases of the dispensa beyond the last 10. It runs on a runner with the label `tex`: an image
+with TeX Live, git, curl and python3. The runner has no internet, so the workflow uses no `uses:` actions: it clones
+through `$FORGEJO_INTERNAL_URL` (set by the runner) with the job's token, which may also create releases.
+
 ## Deploying it next to Forgejo
 
 The backend has no internet on `internal` and reaches only AI providers on `egress`, so it gets a third network shared
@@ -107,3 +136,13 @@ bot user for Lecta (e.g. `lecta`), an organisation for the courses' repositories
 token of the bot with the scopes `write:repository`, `write:organization` and `read:user`; then fill Settings →
 Repository Git (`http://forgejo:3000`, the public address, the organisation, the token, `http://lecta-frontend:4321`).
 Classmates get Forgejo accounts and are added to the repositories (or to a team of the organisation) as collaborators.
+
+**The runner.** Forgejo needs `FORGEJO__actions__ENABLED: "true"`. The runner (`code.forgejo.org/forgejo/runner`)
+gets a Docker daemon of its own (a `docker:dind` sidecar) so jobs never touch the host's Docker, and a third internal
+network (`forgejo-actions`) with Forgejo and nothing else: classmates who can push to a repository can push a workflow.
+The dind daemon listens only on a unix socket shared with the runner, never on TCP: the jobs run in its network
+namespace (`container.network: host`, so they resolve `forgejo`) and must not reach its API. dind can't pull without
+internet: load the TeX image into it (`docker save … | docker exec -i <dind> docker load`). Register the runner for the
+courses' organisation only (`forgejo forgejo-cli actions register --scope appunti --labels tex …`), and in its
+`config.yml` set `labels: ["tex:docker://<the image>"]`, `envs: {FORGEJO_INTERNAL_URL: http://forgejo:3000}`,
+`cache.enabled: false`, `container.docker_host: "-"`.

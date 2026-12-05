@@ -141,12 +141,15 @@ class Client:
         return r.json() if r.content else None
 
     async def raw(self, path: str) -> bytes:
+        return await self._bytes(self.base + path)
+
+    async def _bytes(self, url: str) -> bytes:
         try:
             async with self._client() as c:
-                r = await c.get(self.base + path)
+                r = await c.get(url)
         except httpx.HTTPError as e:
             raise ForgejoError(0, f"Forgejo non raggiungibile: {e.__class__.__name__}") from e
-        if r.status_code >= 400:
+        if r.status_code >= 300:  # a redirect is the sign-in page: the token can't read it
             raise ForgejoError(r.status_code, f"Forgejo ha risposto {r.status_code}")
         return r.content
 
@@ -198,6 +201,21 @@ class Client:
         if author:
             body["author"] = author
         return await self.request("POST", f"/repos/{repo_path(full_name)}/contents", json=body)
+
+    async def last_commit(self, full_name: str, path: str) -> dict[str, Any] | None:
+        """The last commit that changed `path` on the default branch."""
+        out = await self.request("GET", f"/repos/{repo_path(full_name)}/commits", params={"path": path, "limit": 1, "stat": "false"}, missing_ok=True)
+        return out[0] if out else None
+
+    # ---- releases
+
+    async def latest_release(self, full_name: str) -> dict[str, Any] | None:
+        """The newest release that is neither a draft nor a pre-release, with its files (`assets`); None when there is none."""
+        return await self.request("GET", f"/repos/{repo_path(full_name)}/releases/latest", missing_ok=True)
+
+    async def attachment(self, uuid: str) -> bytes:
+        """A release file's bytes. The API only describes it: the file itself is on the web side, which takes the token too."""
+        return await self._bytes(f"{self.cfg.url.rstrip('/')}/attachments/{quote(uuid, safe='')}")
 
     # ---- webhooks
 

@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import re
+import uuid
 
 import httpx
 
@@ -30,6 +31,7 @@ class Repo:
         self.files: dict[str, bytes] = {}  # what git stores (pointers for LFS files)
         self.lfs: dict[str, bytes] = {}  # path -> real bytes of an LFS file
         self.commits: list[dict] = []
+        self.releases: list[dict] = []  # newest last
         self.push = push
 
     def lfs_on(self) -> bool:
@@ -51,6 +53,7 @@ class FakeForgejo:
         self.repos: dict[str, Repo] = {}
         self.calls: list[tuple[str, str]] = []
         self.hooks: dict[str, list[dict]] = {}
+        self.attachments: dict[str, bytes] = {}  # uuid -> a release file's bytes
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
@@ -69,13 +72,34 @@ class FakeForgejo:
                 r.files[path] = pointer(data)
             else:
                 r.files[path] = data
-        r.commits.append({"message": message, "files": sorted(files), "author": {"name": "compagno"}})
+        sha = hashlib.sha1(json.dumps([message, len(r.commits)]).encode()).hexdigest()
+        r.commits.append({"message": message, "files": sorted(files), "author": {"name": "compagno"}, "sha": sha})
+
+    # ---- as the dispensa workflow would: a release with files
+    def release(self, full_name: str, tag: str, files: dict[str, bytes], *, draft: bool = False, prerelease: bool = False) -> dict:
+        r = self.repos[full_name]
+        rid = sum(len(x.releases) for x in self.repos.values()) + 1
+        assets = []
+        for name, data in files.items():
+            u = str(uuid.uuid4())
+            self.attachments[u] = data
+            assets.append({"id": rid * 100 + len(assets), "name": name, "size": len(data), "uuid": u,
+                           "browser_download_url": f"https://git.example.com/{full_name}/releases/download/{tag}/{name}"})
+        rel = {"id": rid, "tag_name": tag, "name": f"Dispensa {tag}", "draft": draft, "prerelease": prerelease,
+               "created_at": f"2026-12-0{rid}T10:00:00Z", "published_at": f"2026-12-0{rid}T10:00:00Z", "assets": assets}
+        r.releases.append(rel)
+        return rel
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/api/v1")
         self.calls.append((request.method, path))
         if request.headers.get("authorization") != f"token {TOKEN}":
+            if path.startswith("/attachments/"):  # the web side sends whoever isn't signed in to the sign-in page
+                return httpx.Response(303, headers={"location": "/user/login"})
             return httpx.Response(401, json={"message": "token is required"})
+        if request.method == "GET" and path.startswith("/attachments/"):
+            data = self.attachments.get(path.removeprefix("/attachments/"))
+            return httpx.Response(200, content=data, headers={"content-type": "application/pdf"}) if data is not None else httpx.Response(404)
         body = json.loads(request.content) if request.content else None
         return self.route(request.method, path, body, request)
 
@@ -107,6 +131,15 @@ class FakeForgejo:
             if p not in repo.files:
                 return httpx.Response(404, json={"message": "not found"})
             return httpx.Response(200, content=repo.lfs.get(p, repo.files[p]))
+        if method == "GET" and rest == "/releases/latest":
+            published = [x for x in repo.releases if not x["draft"] and not x["prerelease"]]
+            return httpx.Response(200, json=published[-1]) if published else httpx.Response(404, json={"message": "not found"})
+        if method == "GET" and rest == "/commits":
+            p = request.url.params.get("path")
+            hits = [c for c in reversed(repo.commits) if not p or p in c["files"]]
+            if not repo.commits:
+                return httpx.Response(409, json={"message": "empty"})
+            return httpx.Response(200, json=[{"sha": c["sha"], "commit": {"message": c["message"], "author": {"date": "2026-12-01T09:00:00Z"}}} for c in hits[:1]])
         if rest == "/hooks" and method == "GET":
             return httpx.Response(200, json=self.hooks.get(repo.full_name, []))
         if rest == "/hooks" and method == "POST":

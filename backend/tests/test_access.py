@@ -29,6 +29,8 @@ VIEWER = """
     GET    /api/courses/{course_id}
     GET    /api/tree
     GET    /api/courses/{course_id}/repo
+    GET    /api/courses/{course_id}/dispensa
+    GET    /api/courses/{course_id}/dispensa.pdf
     GET    /api/lessons/{lesson_id}/repo
     GET    /api/dashboard
     GET    /api/chat/sessions

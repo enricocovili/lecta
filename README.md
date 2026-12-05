@@ -31,7 +31,7 @@ Details: [docs/DEPLOY.md](docs/DEPLOY.md).
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | services and networks, security boundaries |
 | [WORKSPACE.md](docs/WORKSPACE.md) | courses and search |
 | [LESSONS.md](docs/LESSONS.md) · [LABS.md](docs/LABS.md) | lessons and their labs |
-| [REPOSITORY.md](docs/REPOSITORY.md) | the courses on Forgejo: sending lessons, importing new ones |
+| [REPOSITORY.md](docs/REPOSITORY.md) | the courses on Forgejo: sending lessons, importing new ones, the dispensa from releases |
 | [AI-WORKSPACE.md](docs/AI-WORKSPACE.md) | API contract of the lessons' and labs' assistant |
 | [STATUS.md](docs/STATUS.md) · [DECISIONS.md](docs/DECISIONS.md) · [PLAN.md](docs/PLAN.md) | where things stand, choices made, the original plan |
 

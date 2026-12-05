@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,7 @@ from ..db import SessionLocal, get_db
 from ..models import Course, Lesson, LessonPage, LessonRepo
 from ..security.access import Access, private_access
 from ..services import blobs, forgejo
+from ..services import dispensa as dispensa_svc
 from ..services import lessons as ls
 from ..services import settings as settings_svc
 from ..services import repo as repo_svc
@@ -31,7 +33,7 @@ router = APIRouter(dependencies=[Depends(private_access)])
 
 
 def _error(e: Exception) -> HTTPException:
-    if isinstance(e, repo_svc.RepoError):
+    if isinstance(e, (repo_svc.RepoError, dispensa_svc.DispensaError)):
         return HTTPException(status_code=422, detail=str(e))
     return HTTPException(status_code=502, detail=str(e))  # Forgejo said no, or couldn't be reached
 
@@ -103,6 +105,48 @@ async def unlink_repo(course_id: int, db: AsyncSession = Depends(get_db)) -> dic
     course.updated_at = datetime.now().astimezone()
     await db.commit()
     return await repo_out(db, course)
+
+
+# --------------------------------------------------------------------------- the dispensa
+
+
+@router.get("/courses/{course_id}/dispensa")
+async def get_dispensa(course_id: int, db: AsyncSession = Depends(get_db)) -> dict | None:
+    """The course's dispensa as it is now in its repository (latest release, else dispensa/), or null."""
+    course = await db.get(Course, course_id)
+    cfg = await forgejo.get_config(db)
+    if not course.repo or not cfg.ready:
+        return None
+    try:
+        found = await dispensa_svc.find(forgejo.Client(cfg), course.repo)
+    except forgejo.ForgejoError as e:
+        raise _error(e) from e
+    return found.out() if found else None
+
+
+@router.get("/courses/{course_id}/dispensa.pdf")
+async def dispensa_pdf(course_id: int, v: str | None = None, download: bool = False, db: AsyncSession = Depends(get_db)) -> FileResponse:
+    """The dispensa's PDF. With `v` (its `id`) a copy Lecta already has is served without asking Forgejo (pdf.js reads
+    it in several range requests); otherwise, or when that version is gone, the current one."""
+    course = await db.get(Course, course_id)
+    path = dispensa_svc.cached(course.id, v) if v else None
+    if path is None:
+        if not course.repo:
+            raise HTTPException(status_code=404, detail="Not Found")
+        client = await _client(db)
+        try:
+            found = await dispensa_svc.find(client, course.repo)
+            if found is None:
+                raise HTTPException(status_code=404, detail="Not Found")
+            path = await dispensa_svc.fetch(client, course.repo, course.id, found)
+        except (dispensa_svc.DispensaError, forgejo.ForgejoError) as e:
+            raise _error(e) from e
+    disposition = "attachment" if download else "inline"
+    return FileResponse(
+        path, media_type="application/pdf",
+        headers={"Content-Disposition": f'{disposition}; filename="dispensa-{course.slug}.pdf"', "Cache-Control": "private, max-age=3600",
+                 "Content-Security-Policy": "sandbox; default-src 'none'"},
+    )
 
 
 # --------------------------------------------------------------------------- sending a lesson

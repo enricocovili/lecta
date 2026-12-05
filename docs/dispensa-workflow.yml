@@ -1,0 +1,73 @@
+# Compila la dispensa (dispensa/main.tex) e la pubblica come release con il PDF allegato:
+# Lecta mostra l'ultima release nella pagina del corso. Si tengono le ultime 10 release della dispensa.
+# Gira sul runner `tex` di git.enricocovili.com (TeX Live, senza internet: niente `uses:`).
+name: dispensa
+
+on:
+  push:
+    branches: [main]
+    paths: ["dispensa/**", "!dispensa/main.pdf", ".forgejo/workflows/dispensa.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: tex
+    env:
+      TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TZ: Europe/Rome
+    steps:
+      - name: Scarica il repository
+        run: |
+          git init -q src && cd src
+          git -c http.extraHeader="Authorization: Basic $(printf 'x:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth 1 "$FORGEJO_INTERNAL_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Compila
+        working-directory: src/dispensa
+        run: latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+
+      - name: Pubblica la release
+        working-directory: src/dispensa
+        run: |
+          python3 - <<'EOF'
+          import json, os, subprocess, urllib.request, uuid
+          from datetime import datetime
+          api = f"{os.environ['FORGEJO_INTERNAL_URL']}/api/v1/repos/{os.environ['GITHUB_REPOSITORY']}"
+          auth = {"Authorization": f"token {os.environ['TOKEN']}"}
+
+          def call(method, path, body=None, data=None, ctype="application/json"):
+              if body is not None:
+                  data = json.dumps(body).encode()
+              req = urllib.request.Request(api + path, data=data, method=method, headers={**auth, "Content-Type": ctype})
+              with urllib.request.urlopen(req) as r:
+                  out = r.read()
+              return json.loads(out) if out else None
+
+          sha = os.environ["GITHUB_SHA"]
+          now = datetime.now()
+          subject = subprocess.run(["git", "log", "-1", "--format=%s"], capture_output=True, text=True).stdout.strip()
+          pages = subprocess.run(["pdfinfo", "main.pdf"], capture_output=True, text=True).stdout
+          pages = next((l.split()[-1] for l in pages.splitlines() if l.startswith("Pages:")), "?")
+          tag = f"dispensa-{now:%Y%m%d-%H%M%S}"
+          rel = call("POST", "/releases", {
+              "tag_name": tag, "target_commitish": sha,
+              "name": f"Dispensa del {now:%d/%m/%Y %H:%M}",
+              "body": f"{subject}\n\nCommit {sha[:7]}, {pages} pagine.",
+          })
+          name = os.environ["GITHUB_REPOSITORY"].split("/")[-1] + ".pdf"
+          boundary = uuid.uuid4().hex
+          pdf = open("main.pdf", "rb").read()
+          form = (f'--{boundary}\r\nContent-Disposition: form-data; name="attachment"; filename="{name}"\r\n'
+                  f"Content-Type: application/pdf\r\n\r\n").encode() + pdf + f"\r\n--{boundary}--\r\n".encode()
+          call("POST", f"/releases/{rel['id']}/assets?name={name}", data=form, ctype=f"multipart/form-data; boundary={boundary}")
+          print(f"Pubblicata {tag}: {name}, {len(pdf)} byte, {pages} pagine")
+
+          # Keep the last 10 releases of the dispensa (release and tag).
+          old = [r for r in call("GET", "/releases?limit=50") if r["tag_name"].startswith("dispensa-")]
+          old.sort(key=lambda r: r["created_at"], reverse=True)
+          for r in old[10:]:
+              call("DELETE", f"/releases/{r['id']}")
+              call("DELETE", f"/tags/{r['tag_name']}")
+              print("Rimossa", r["tag_name"])
+          EOF
