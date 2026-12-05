@@ -16,11 +16,7 @@ from ..models import Setting
 
 
 class SiteSettings(BaseModel):
-    title: str = "Lecta"
-    description: str = "Appunti universitari"
-    # Small kicker above the landing title, e.g. "Enrico Covili · Unimore".
-    byline: str = Field("", max_length=200)
-    allow_indexing: bool = False
+    title: str = "Lecta"  # the app's name, in the pages' titles
 
 
 class LatexSettings(BaseModel):

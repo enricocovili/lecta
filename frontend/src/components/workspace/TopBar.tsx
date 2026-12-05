@@ -1,17 +1,15 @@
-// The top bar of the workspace: where I am, publishing ON/OFF (admins), downloads and the panels. Whoever may only read
+// The top bar of the workspace: where I am, downloads and the panels. Whoever may only read
 // the course sees it marked read-only, with its owner, and no control that changes it.
 import { useState } from "react";
 import { Icon } from "../icons";
 import { NewLessonDialog } from "../lessons/NewLesson";
 import Pop from "./Pop";
-import PublishControl from "./PublishControl";
 import type { Course } from "../types";
 
 export default function TopBar({
   course,
   readOnly,
   owner,
-  admin,
   lessons,
   busy,
   compiling,
@@ -21,14 +19,11 @@ export default function TopBar({
   onToggleAi,
   onDownloadPdf,
   onSettings,
-  onPublishChanged,
 }: {
   course: Course;
   readOnly: boolean;
   /** «di <owner>», for a course someone else owns */
   owner: string | null;
-  /** publishing is the admins' */
-  admin: boolean;
   /** the user may see the course's lessons */
   lessons: boolean;
   busy: boolean;
@@ -39,7 +34,6 @@ export default function TopBar({
   onToggleAi: () => void;
   onDownloadPdf: () => void;
   onSettings: () => void;
-  onPublishChanged: () => void;
 }) {
   const [newLesson, setNewLesson] = useState(false);
   return (
@@ -61,8 +55,6 @@ export default function TopBar({
       )}
 
       <div className="wsb-actions">
-        {admin && <PublishControl courseId={course.id} courseName={course.name} onChanged={onPublishChanged} />}
-
         <Pop
           label="Scarica"
           className="wsb-dl"
@@ -114,12 +106,6 @@ export default function TopBar({
               <Icon name="plus" />
               Nuova lezione
             </button>
-          )}
-          {course.published && (
-            <a href={`/courses/${course.slug}`} target="_blank" rel="noreferrer">
-              <Icon name="external" />
-              Pagina pubblica
-            </a>
           )}
           <div className="sep" />
           <a href="/admin">

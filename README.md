@@ -9,9 +9,8 @@ Self-hosted platform for university notes, worked on with an AI assistant.
   draft, and an **AI assistant** that reads and changes everything in the course does the editing (one click undoes an
   answer); a double click on a passage lets you write it yourself, in place. The LaTeX project can be downloaded
   whenever you want: plain LaTeX with standard packages, so it compiles in any editor.
-* **Public site**: only the courses you switch ON, always in their latest version (PDF and LaTeX source).
 * **People**: no sign-ups. An admin invites others with a link and they sign in with a password or a passkey, as readers (everything,
-  read-only) or authors (their own courses, and the published ones of others).
+  read-only) or authors (their own courses). Nothing is public: `/` leads to the sign-in.
 
 Everything in Docker, every setting in the web UI.
 
@@ -33,7 +32,7 @@ Details: [docs/DEPLOY.md](docs/DEPLOY.md).
 | [DEPLOY.md](docs/DEPLOY.md) | running, first setup, AI providers, configuration, backup and restore, recovery |
 | [DEVELOPMENT.md](docs/DEVELOPMENT.md) | tests, repository layout, the planning board |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | services and networks, security boundaries, LaTeX sandbox, jobs |
-| [WORKSPACE.md](docs/WORKSPACE.md) | courses, the draft, the assistant, publishing, search and export |
+| [WORKSPACE.md](docs/WORKSPACE.md) | courses, the draft, the assistant, search and export |
 | [LESSONS.md](docs/LESSONS.md) · [LABS.md](docs/LABS.md) | lessons and their labs |
 | [AI-WORKSPACE.md](docs/AI-WORKSPACE.md) | API contract of the draft and the assistant |
 | [STATUS.md](docs/STATUS.md) · [DECISIONS.md](docs/DECISIONS.md) · [PLAN.md](docs/PLAN.md) | where things stand, choices made, the original plan |

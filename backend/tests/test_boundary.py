@@ -3,7 +3,7 @@
 Sweeps every route of the application: anything that isn't explicitly public
 must answer 404 to anonymous callers for every HTTP method, with or without a
 body, with a forged session cookie, etc. Public routes must only expose
-published data.
+the app's name and the shared lessons.
 """
 
 from __future__ import annotations
@@ -112,21 +112,14 @@ async def test_private_websocket_rejected(app):
     assert sent and sent[0]["type"] == "websocket.close" and sent[0]["code"] == 4404
 
 
-async def test_public_routes_expose_only_published(admin, anon):
+async def test_no_course_is_public(admin, anon):
     r = await admin.post("/api/courses", json={"name": "Segreto", "chapters": ["Intro"]})
     assert r.status_code == 201
     slug = r.json()["slug"]
-    assert slug not in [c["slug"] for c in (await anon.get("/api/public/courses")).json()]
-    for url in [
-        f"/api/public/courses/{slug}",
-        f"/api/public/courses/{slug}.pdf",
-        f"/api/public/courses/{slug}/chapters/intro.pdf",
-    ]:
+    for url in ["/api/public/courses", f"/api/public/courses/{slug}", f"/api/public/courses/{slug}.pdf", "/api/public/search?q=Segreto"]:
         assert (await anon.get(url)).status_code == 404, url
-    assert (await anon.get("/api/public/search?q=Segreto")).json() == []
-    # Public site info carries no private data.
-    site = (await anon.get("/api/public/site")).json()
-    assert set(site) == {"title", "description", "byline", "allow_indexing"}
+    # What anybody reads is the app's name, nothing else.
+    assert (await anon.get("/api/public/site")).json() == {"title": (await admin.get("/api/settings/site")).json()["title"]}
 
 
 async def test_private_responses_are_not_cacheable(admin):

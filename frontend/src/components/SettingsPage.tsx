@@ -17,7 +17,7 @@ import { isAdmin, type Role } from "../lib/roles";
 const SECTIONS = [
   { key: "account", label: "Account", icon: "user", sub: "Password, verifica in due passaggi e sessioni attive." },
   { key: "users", label: "Utenti", icon: "users", sub: "Inviti, ruoli e accesso delle persone che usano Lecta.", admin: true },
-  { key: "site", label: "Sito", icon: "globe", sub: "Come appare il sito pubblico.", admin: true },
+  { key: "site", label: "Nome", icon: "globe", sub: "Il nome dell'app.", admin: true },
   { key: "providers", label: "Provider", icon: "cpu", sub: "I servizi AI che leggono il materiale caricato e rispondono in chat.", admin: true },
   { key: "models", label: "Modelli", icon: "layers", sub: "Quale provider e modello usare per ogni ruolo.", admin: true },
   { key: "prompts", label: "Prompt", icon: "message", sub: "Le istruzioni di sistema, modificabili e con cronologia delle versioni.", admin: true },

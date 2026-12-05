@@ -115,32 +115,16 @@ test.describe.serial("workspace", () => {
     con.assertClean(EXPECTED);
   });
 
-  test("publish (ON) and see the course on the public site, with the LaTeX source", async ({ page, browser }) => {
-    const con = watchConsole(page);
-    await login(page);
-    await openCourse(page, /Algebra Lineare/);
-    await page.locator(".pub-ctl .switch").click();
-    await expect(page.getByTestId("publish-state")).toContainText("Online", { timeout: 150_000 });
-
+  test("there is no public site: «/» leads to the sign-in and the old public pages are 404", async ({ browser }) => {
     const anon = await browser.newContext();
     const pub = await anon.newPage();
     await pub.goto("/");
-    await expect(pub.getByRole("link", { name: "Algebra Lineare" })).toBeVisible();
-    await pub.getByRole("link", { name: "Algebra Lineare" }).click();
-    await expect(pub.locator(".pub-toc").getByText("Spazi vettoriali")).toBeVisible();
-    // PDF and LaTeX are in the one «Scarica» menu of the reader.
-    await pub.locator(".pub-rbar .pub-dlmenu > summary").click();
-    const menu = pub.locator(".pub-rbar .pub-dlmenu .menu-pop");
-    const pdf = await pub.request.get((await menu.getByRole("menuitem", { name: /^PDF/ }).getAttribute("href")) as string);
-    expect(pdf.status()).toBe(200);
-    expect(pdf.headers()["content-type"]).toBe("application/pdf");
-    const srcLink = menu.getByRole("menuitem", { name: /^Sorgente LaTeX/ });
-    await expect(srcLink).toBeVisible();
-    const zip = await pub.request.get((await srcLink.getAttribute("href")) as string);
-    expect(zip.status()).toBe(200);
-    expect(zip.headers()["content-type"]).toMatch(/zip/);
+    await pub.waitForURL("**/login");
+    for (const url of ["/search", "/courses/algebra-lineare"]) {
+      const r = await pub.goto(url);
+      expect(r?.status(), url).toBe(404);
+    }
     await anon.close();
-    con.assertClean(EXPECTED);
   });
 
   test("settings and jobs pages work", async ({ page }) => {
@@ -154,7 +138,7 @@ test.describe.serial("workspace", () => {
     await page.goto("/admin/settings#ai");
     await expect(page.getByLabel(/Passi massimi dell'assistente/)).toBeVisible();
     await page.goto("/admin/jobs");
-    await expect(page.getByText(/Pubblicazione/).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Attività" })).toBeVisible();
     con.assertClean(EXPECTED);
   });
 

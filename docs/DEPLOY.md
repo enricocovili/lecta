@@ -60,7 +60,6 @@ variables (defaults in parentheses) exist only for unusual setups:
 | `LECTA_LATEX_CONCURRENCY` (`2`), `LECTA_LATEX_MEM_MB` (`2048`) | latex | parallel compiles, memory limit per TeX run |
 | `LECTA_BACKEND_URL` (`http://backend:8000`) | frontend | where the proxy sends `/api` |
 | `LECTA_LOG_LEVEL` (`INFO`) | backend, worker | log level |
-| `LECTA_REPUBLISH_QUIET_S` (`120`) | worker | a published course is rebuilt after this many seconds without changes |
 
 ## Backup and restore
 
@@ -69,7 +68,7 @@ scripts/backup.sh                         # → backups/lecta-YYYYmmdd-HHMM.tar.
 scripts/restore.sh backups/lecta-….tar.gz
 ```
 
-The backup contains a `pg_dump` of the database and the `app-data` (blobs, uploads, publications, audit copies) and
+The backup contains a `pg_dump` of the database and the `app-data` (blobs, uploads, audit copies) and
 `secrets` volumes. `secrets` holds the key that decrypts your provider API keys, so keep the archive safe. Build
 directories (`latex-work`) and the socket volume are not needed; they're recreated automatically. `restore.sh` stops the
 stack, restores the volumes and the database (resetting the DB password to the restored secret), and starts everything

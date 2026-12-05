@@ -6,9 +6,9 @@ import asyncio
 
 
 async def on_worker_start(worker) -> None:  # noqa: ANN001
-    from . import maintenance, publish
+    from . import maintenance
 
-    tasks = [asyncio.create_task(maintenance.loop()), asyncio.create_task(publish.republish_loop())]
+    tasks = [asyncio.create_task(maintenance.run())]
     try:
         await asyncio.gather(*tasks)
     finally:

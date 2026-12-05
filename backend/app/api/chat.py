@@ -71,8 +71,8 @@ class SessionIn(BaseModel):
 
 @router.post("/chat/sessions", status_code=201)
 async def create_session(body: SessionIn, acc: Access = Depends(chat_access), db: AsyncSession = Depends(get_db)) -> dict:
-    # The assistant works only for whoever may change the course (a lesson's or lab's: never published).
-    course = check(acc, await db.get(Course, body.course_id), write=True, private=bool(body.lab_id or body.lesson_id))
+    # The assistant works only for whoever may change the course.
+    course = check(acc, await db.get(Course, body.course_id), write=True)
     if body.chapter_id:
         ch = await db.get(Chapter, body.chapter_id)
         if ch is None or ch.course_id != course.id:

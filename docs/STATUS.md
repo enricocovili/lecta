@@ -137,7 +137,7 @@ deleted with the last step).
 
 * **Accounts**: `users` with a role (Lettore, Autore, Amministratore) and a disabled flag; no sign-ups: an admin makes
   invite links (username and password, an optional passkey, seven days, once) and recovery links (a new password) in Settings → Utenti.
-* **Content per owner**: every course has an owner; editors see their own and everyone's published courses, viewers
+* **Content per owner**: every course has an owner; editors see their own courses, viewers
   and admins everything; others' lessons and labs are never an editor's. Jobs, conversations, search, the assistant's
   retrieval and the costs follow the user. Whoever may not change something reads it, with no tools.
 * **Tests**: `tests/test_access.py` (every route's level), `tests/test_ownership.py` (cross-user sweep), browser spec
@@ -146,7 +146,7 @@ deleted with the last step).
 ## A simpler app
 
 * **No map** (DECISIONS 133): `/admin/map` and `GET /api/concepts` are gone; the embeddings stay for search and retrieval.
-* **Home = the subjects** (DECISIONS 134): `/admin` lists the subjects with their state and publishing; `/admin/courses`
+* **Home = the subjects** (DECISIONS 134): `/admin` lists the subjects with their state; `/admin/courses`
   redirects there. The job list is in Attività, the assistant's turns in its panel, the AI review on the course page.
 * **No list of all the lessons** (DECISIONS 135): a course's lessons are on its page, «Nuova lezione» is a dialog
   opened from the home page, the course page and the text; the phone's bottom bar is gone.
@@ -160,6 +160,10 @@ deleted with the last step).
 * **No retrieval index** (DECISIONS 144): the chapters are no longer chunked and embedded; `find_related`, the
   Embeddings settings, `/api/index/*` and the local embedding model (fastembed, ONNX) are gone, and so is pandoc from
   the image. Migration 0037 drops `index_chunks` and `index_state`.
+* **No public site** (DECISIONS 145): courses are never published. The publishing switch, the automatic rebuilds, the
+  public home page, reader and search, the public PDFs and LaTeX zips are gone; `/` leads to the sign-in, editors read
+  only their own courses, and the site settings keep only the app's name. Migration 0038 drops `publications` and the
+  courses' publishing columns. The links that share one lesson (`/s/<token>`) stay.
 
 ## Definition of done: how each point is verified
 
@@ -168,8 +172,8 @@ deleted with the last step).
 | `docker compose up -d` (with `webnet` existing) starts everything | done on this server; all 5 services healthy |
 | `lecta-frontend` reachable on `webnet` | `scripts/smoke.sh` (curl from a container on `webnet`) |
 | no published ports, nothing else on `webnet` | `scripts/smoke.sh` (`docker inspect` of every container; the compile container has `network_mode: none`) |
-| everything configured from the browser after the wizard | Settings covers account/2FA, providers, models, prompts, privacy, LaTeX, uploads, publishing, backup; `e2e/tests/02-providers.spec.ts` configures a provider and every role from the UI |
-| anonymous users reach only published listings/PDFs | `tests/test_boundary.py`: every route × every method (with and without bodies, forged cookies) → 404; public endpoints only expose published snapshots; admin pages 404 in the browser (`e2e 01`) |
+| everything configured from the browser after the wizard | Settings covers account/2FA, providers, models, prompts, privacy, LaTeX, uploads, backup; `e2e/tests/02-providers.spec.ts` configures a provider and every role from the UI |
+| anonymous users reach only the sign-in and the lessons shared by link | `tests/test_boundary.py`: every route × every method (with and without bodies, forged cookies) → 404; no course is public (`test_no_course_is_public`); admin pages 404 in the browser (`e2e 01`) |
 | docs: running, service name + port, backup/restore, adding a provider, architecture | `docs/DEPLOY.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md` |
 
 Test totals at the final commit: **83 backend tests** (`scripts/test.sh`),

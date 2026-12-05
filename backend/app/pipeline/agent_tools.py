@@ -55,7 +55,7 @@ _I = {"type": "integer"}
 _B = {"type": "boolean"}
 
 SPECS: dict[str, ToolSpec] = {s.name: s for s in [
-    ToolSpec(name="course_overview", description="Structure of the course: chapters (id, position, title, path, size, section headings with line numbers), other files, publication state. Start here.",
+    ToolSpec(name="course_overview", description="Structure of the course: chapters (id, position, title, path, size, section headings with line numbers), other files. Start here.",
              parameters=_obj({})),
     ToolSpec(name="list_files", description="List the files of the course project (path, size). Optional path prefix, e.g. 'images/' or 'figures/'.",
              parameters=_obj({"prefix": _S})),
@@ -220,7 +220,7 @@ async def course_overview(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
         files = await projects.get_files(db, c.id)
         by_path = {f.path: f for f in files}
         lines = [f"Materia: {c.name} (id {c.id}, lingua {c.language}"
-                 + (f", a.a. {c.academic_year}" if c.academic_year else "") + f") — pubblicata: {'sì' if c.published else 'no'}"]
+                 + (f", a.a. {c.academic_year}" if c.academic_year else "") + ")"]
         if c.description:
             lines.append(f"Descrizione: {c.description[:300]}")
         lines.append(f"Capitoli ({len(chapters)}):")

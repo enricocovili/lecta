@@ -344,9 +344,8 @@ async def test_the_courses_list_names_the_lesson_last_written_in(admin, other_ed
     # A course without lessons has none.
     empty = (await admin.post("/api/courses", json={"name": "Senza lezioni"})).json()
     assert await last(admin, empty["id"]) is None
-    # Another editor reading the published course never sees its lessons (decision 125).
-    assert (await admin.post(f"/api/courses/{course['id']}/publish")).status_code == 200
-    assert await last(other_editor) is None
+    # Another editor doesn't see the course at all, nor its lessons.
+    assert all(c["id"] != course["id"] for c in (await other_editor.get("/api/courses")).json())
 
 
 async def test_the_last_open_page_is_remembered_for_each_user(editor, admin):

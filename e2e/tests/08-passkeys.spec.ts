@@ -248,11 +248,11 @@ test.describe("Passkey", () => {
     await ac.close();
   });
 
-  test("a reader reads a course and its draft without changing anything; an author reads an admin's published course", async ({ page, browser, baseURL }) => {
+  test("a reader reads a course and its draft without changing anything; an author doesn't see an admin's course", async ({ page, browser, baseURL }) => {
     test.setTimeout(180_000);
     await login(page);
 
-    // The reader («Lettore») opens the admin's course: no settings, publishing, new lessons or assistant anywhere.
+    // The reader («Lettore») opens the admin's course: no settings, new lessons or assistant anywhere.
     const { context: rc, p: reader } = await invited(page, browser, baseURL!, "viewer", "studente");
     const con = watchConsole(reader);
     await reader.goto("/admin/courses");
@@ -262,8 +262,6 @@ test.describe("Passkey", () => {
     await reader.waitForURL(/\/admin\/courses\/\d+$/);
     const overview = reader.getByTestId("course-overview");
     await expect(overview).toContainText(`di ${USER}`);
-    await expect(overview.getByText("Pubblicata")).toBeVisible();
-    await expect(overview.locator(".pub-ctl")).toHaveCount(0);
     await expect(overview.getByRole("button", { name: "Impostazioni della materia" })).toHaveCount(0);
     await expect(overview.getByRole("button", { name: "Nuova lezione" })).toHaveCount(0);
     // Both downloads under «Scarica ▾», as in the text; the PDF is the one already compiled.
@@ -275,7 +273,6 @@ test.describe("Passkey", () => {
     await reader.waitForURL(/\/admin\/courses\/\d+\/testo$/);
     await expect(reader.getByTestId("read-only")).toHaveText(`Sola lettura · di ${USER}`);
     await expect(reader.getByRole("button", { name: "Assistente AI" })).toHaveCount(0);
-    await expect(reader.locator(".pub-ctl")).toHaveCount(0);
     const outline = reader.getByRole("navigation", { name: "Struttura del documento" });
     await expect(outline.getByText("Spazi vettoriali")).toBeVisible();
     await expect(outline.getByRole("button", { name: "Aggiungi capitolo" })).toHaveCount(0);
@@ -299,23 +296,14 @@ test.describe("Passkey", () => {
     await expect(reader.locator(".pdfpane-err")).toHaveCount(0);
     con.assertClean();
 
-    // An author («Autore») reads the admin's published course the same way, and doesn't see its lessons.
+    // An author («Autore») doesn't see the admin's course: not in the list, 404 at its address.
+    const courseUrl = new URL(reader.url()).pathname.match(/^\/admin\/courses\/\d+/)![0];
     const { context: ac, p: author } = await invited(page, browser, baseURL!, "editor", "collega2");
     const con2 = watchConsole(author);
     await author.reload();
-    await expect(author.locator(".tree-course").filter({ hasText: "Algebra Lineare" })).toContainText(`di ${USER}`);
-    await openCourse(author, /Algebra Lineare/);
-    await expect(author.getByTestId("read-only")).toHaveText(`Sola lettura · di ${USER}`);
-    await expect(author.getByRole("button", { name: "Assistente AI" })).toHaveCount(0);
-    await expect(author.getByRole("navigation", { name: "Struttura del documento" }).getByText("Nuova lezione")).toHaveCount(0);
-    const para = author.getByTestId("doc-preview").locator(".doc-block:not(.doc-heading):has(img)").first();
-    await expect(para).toBeVisible({ timeout: 60_000 });
-    await para.dblclick();
-    await expect(author.getByTestId("block-editor")).toHaveCount(0);
-    await author.goBack();
-    await expect(author.getByTestId("course-overview")).toBeVisible();
-    await expect(author.getByTestId("course-overview").getByText("Lezioni", { exact: true })).toHaveCount(0);
-    con2.assertClean();
+    await expect(author.locator(".tree-course").filter({ hasText: "Algebra Lineare" })).toHaveCount(0);
+    expect((await author.goto(courseUrl))?.status()).toBe(404);
+    con2.assertClean([/status of 404/]);
     // The admin's own course says nothing of an owner, and keeps every control.
     await openCourse(page, /Algebra Lineare/);
     await expect(page.getByTestId("read-only")).toHaveCount(0);

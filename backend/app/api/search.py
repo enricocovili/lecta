@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import config
 from ..db import get_db
-from ..models import Chapter, Course, ProjectFile, Publication
+from ..models import Chapter, Course, ProjectFile
 from ..security.access import Access, access, readable
 from ..services import blobs, compile as compile_svc, projects, templates
 from ..services.texttools import keywords_simple
@@ -144,7 +144,7 @@ def _zip_stream(entries: list[tuple[str, str | bytes | None, str | None]]) -> It
 
 @router.get("/export")
 async def export_all(acc: Access = Depends(access), db: AsyncSession = Depends(get_db)) -> StreamingResponse:
-    """Zip of every readable course's LaTeX sources, its latest draft PDF and published PDFs."""
+    """Zip of every readable course's LaTeX sources and its latest draft PDF."""
     entries: list[tuple[str, str | bytes | None, str | None]] = []
     courses = (await db.execute(select(Course).where(readable(acc.user)).order_by(Course.slug))).scalars().all()
     readme = ["Lecta export " + datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"), ""]
@@ -156,10 +156,6 @@ async def export_all(acc: Access = Depends(access), db: AsyncSession = Depends(g
         draft = projects.safe_read_output(compile_svc.draft_pdf_path(c.id))
         if draft:
             entries.append((base + "draft.pdf", draft, None))
-        if c.current_publication_id:
-            pub = await db.get(Publication, c.current_publication_id)
-            if pub:
-                entries.append((base + "published.pdf", None, pub.pdf_blob))
         readme.append(f"{c.slug}: {c.name} ({c.academic_year or ''}, {c.language})")
     entries.insert(0, ("README.txt", "\n".join(readme) + "\n", None))
     name = f"lecta-export-{datetime.now(UTC).strftime('%Y%m%d-%H%M')}.zip"

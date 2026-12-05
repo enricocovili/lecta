@@ -17,10 +17,10 @@ export interface CompileResult {
 /** Compile the whole working version now (slow: seconds). */
 export const compileFull = (courseId: number) => post<CompileResult>(`/api/courses/${courseId}/compile`, { full: true });
 
-/** The PDF of the latest compile, else the published one: whoever may only read a course doesn't compile it. */
-export async function latestPdf(course: { id: number; slug: string; published: boolean }): Promise<string | null> {
+/** The PDF of the latest compile (whoever may only read a course doesn't compile it). */
+export async function latestPdf(course: { id: number }): Promise<string | null> {
   const r = await get<{ build: { pdf_url: string | null } | null }>(`/api/courses/${course.id}/builds/latest`).catch(() => null);
-  return r?.build?.pdf_url ?? (course.published ? `/api/public/courses/${course.slug}.pdf` : null);
+  return r?.build?.pdf_url ?? null;
 }
 
 /** The build's errors as text the assistant can act on. */

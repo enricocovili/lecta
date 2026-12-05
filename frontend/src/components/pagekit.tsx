@@ -10,7 +10,6 @@ export interface CourseState {
   id: number;
   name: string;
   slug: string;
-  published: boolean;
   updated_at: string;
   chapter_count: number;
   status: "ok" | "wip" | "working" | "error" | string;
@@ -34,16 +33,6 @@ export const COURSE_LABEL: Record<string, string> = { ok: "Completata", wip: "In
 export function CoursePill({ status, size = "" }: { status: string | undefined; size?: "" | "sm" }) {
   const s = status ?? "ok";
   return <StatusPill tone={COURSE_TONE[s] ?? ""} label={COURSE_LABEL[s] ?? s} size={size} />;
-}
-
-/** "Pubblicata" (globe) / "Privata" (lock). */
-export function PublishedFlag({ published }: { published: boolean }) {
-  return (
-    <span className={`pg-pubflag ${published ? "on" : ""}`}>
-      <Icon name={published ? "globe" : "lock"} />
-      {published ? "Pubblicata" : "Privata"}
-    </span>
-  );
 }
 
 /** "oggi alle 07:24", "ieri alle 18:02", "il 3 set 2025". */

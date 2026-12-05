@@ -133,10 +133,6 @@ class Course(Base):
     engine: Mapped[str | None] = mapped_column(String(16))  # None = global default
     # The student's guidelines for writing this subject's text; empty = the AI decides.
     guidelines: Mapped[str | None] = mapped_column(Text)
-    published: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    current_publication_id: Mapped[int | None] = mapped_column(Integer)
-    # The course's updated_at that the latest publish job built (automatic republish compares with it).
-    publish_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
 
@@ -332,7 +328,7 @@ class Job(Base):
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
-    # Who started it (None: the server itself, e.g. an automatic republish); they and the course's owner see it.
+    # Who started it (None: the server itself); they and the course's owner see it.
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     parent_id: Mapped[int | None] = mapped_column(BigInteger)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
@@ -370,36 +366,18 @@ class JobStep(Base):
     created_at: Mapped[datetime] = _now()
 
 
-# --------------------------------------------------------------------------- publishing
-
-
-class Publication(Base):
-    """The public version of a course (clean build, review markers stripped); one per course, replaced on every republish."""
-
-    __tablename__ = "publications"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True, unique=True)
-    title: Mapped[str] = mapped_column(String(200))
-    description: Mapped[str | None] = mapped_column(Text)
-    pdf_blob: Mapped[str] = mapped_column(String(64))
-    pdf_size: Mapped[int] = mapped_column(BigInteger)
-    source_blob: Mapped[str | None] = mapped_column(String(64))  # zip of the published LaTeX project
-    source_size: Mapped[int | None] = mapped_column(BigInteger)
-    # [{slug, title, position, page_start, page_end, pdf_blob, pdf_size}]
-    chapters: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
-    created_at: Mapped[datetime] = _now()
+# --------------------------------------------------------------------------- builds
 
 
 class Build(Base):
-    """Result of one compile (draft, publish or proposal test build)."""
+    """Result of one compile (draft build)."""
 
     __tablename__ = "builds"
     __table_args__ = (Index("ix_builds_course_kind", "course_id", "kind", "id"),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(20))  # draft | publish | proposal | figure
+    kind: Mapped[str] = mapped_column(String(20))  # draft
     status: Mapped[str] = mapped_column(String(20))  # ok | error | timeout | superseded
     engine: Mapped[str] = mapped_column(String(16))
     includeonly: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")

@@ -40,10 +40,10 @@ async def course_states(db: AsyncSession) -> dict[int, dict[str, Any]]:
     if not out:
         return out
 
-    # Latest non-superseded draft/publish build per course.
+    # Latest non-superseded draft build per course.
     latest_build = (
         select(Build.course_id, func.max(Build.id).label("bid"))
-        .where(Build.kind.in_(("draft", "publish")), Build.status != "superseded")
+        .where(Build.kind == "draft", Build.status != "superseded")
         .group_by(Build.course_id)
         .subquery()
     )

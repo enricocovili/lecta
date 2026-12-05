@@ -55,13 +55,7 @@ function jobSubtitle(j: Job): { text: string; tone: Tone } {
     const t = j.status === "queued" ? "In attesa di un worker" : translateProgress(j.progress_text);
     return { text: t || jobKindLabel(j.kind), tone: "" };
   }
-  const r = (j.result ?? {}) as Record<string, unknown>;
-  const parts: string[] = [];
-  if (j.kind === "publish") {
-    parts.push("Compilato e pubblicato");
-    if (typeof r.chapters === "number") parts.push(`${r.chapters} capitoli`);
-  } else parts.push(jobKindLabel(j.kind));
-  return { text: parts.join(" · "), tone: "" };
+  return { text: jobKindLabel(j.kind), tone: "" };
 }
 
 function ActivityRow({ j, course, onDelete }: { j: Job; course: string | null; onDelete: () => void }) {

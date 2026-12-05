@@ -124,3 +124,22 @@ def test_the_retrieval_index_goes_and_comes_back_empty(scratch_db):  # noqa: F81
     assert run(dsn, tables)[0]["n"] == 2 and run(dsn, "SELECT count(*) AS n FROM index_chunks")[0]["n"] == 0
     upgrade_to("head")
     assert run(dsn, tables)[0]["n"] == 0
+
+
+def test_publishing_goes_and_comes_back_off(scratch_db):  # noqa: F811
+    dsn, upgrade_to = scratch_db
+    upgrade_to("0037")
+    (user,) = run(dsn, "INSERT INTO users (username, role) VALUES ('me', 'admin') RETURNING id")
+    (course,) = run(dsn, "INSERT INTO courses (name, slug, owner_id, published) VALUES ('Segnali', 'segnali', $1, true) RETURNING id", user["id"])
+    (pub,) = run(dsn, "INSERT INTO publications (course_id, title, pdf_blob, pdf_size) VALUES ($1, 'Segnali', 'b', 1) RETURNING id", course["id"])
+    run(dsn, "UPDATE courses SET current_publication_id = $1", pub["id"])
+    run(dsn, "INSERT INTO jobs (kind, title, status, course_id) VALUES ('publish', 'x', 'succeeded', $1)", course["id"])
+    run(dsn, """INSERT INTO settings (key, value) VALUES ('site', '{"title": "Lecta", "byline": "io", "allow_indexing": true}')
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value""")
+    upgrade_to("0038")
+    assert run(dsn, "SELECT count(*) AS n FROM information_schema.tables WHERE table_name = 'publications'")[0]["n"] == 0
+    assert run(dsn, "SELECT count(*) AS n FROM jobs WHERE kind = 'publish'")[0]["n"] == 0
+    assert run(dsn, "SELECT value FROM settings WHERE key = 'site'")[0]["value"] in ({"title": "Lecta"}, '{"title": "Lecta"}')
+    command.downgrade(AlembicConfig(ALEMBIC_INI), "0037")
+    assert dict(run(dsn, "SELECT published, current_publication_id FROM courses")[0]) == {"published": False, "current_publication_id": None}
+    upgrade_to("head")

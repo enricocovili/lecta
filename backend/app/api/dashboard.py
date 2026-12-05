@@ -1,4 +1,4 @@
-"""Home page data: the courses the user may see (their own and the published ones; everything for admins and viewers),
+"""Home page data: the courses the user may see (their own; everything for admins and viewers),
 each with its state."""
 
 from __future__ import annotations
@@ -28,7 +28,6 @@ async def _courses(db: AsyncSession, acc: Access) -> list[dict]:
             "id": c.id,
             "name": c.name,
             "slug": c.slug,
-            "published": c.published,
             "owner_id": c.owner_id,
             "owner": names.get(c.owner_id),
             "can_write": can_write(acc.user, c),

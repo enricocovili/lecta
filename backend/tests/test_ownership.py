@@ -1,9 +1,7 @@
-"""Whose content is whose: editors see their own courses and the published ones, viewers and admins everything.
+"""Whose content is whose: editors see their own courses, viewers and admins everything.
 
-The sweeps call every route under a course (its chapters and files, its lessons and labs, what its imports read) as
-another editor: on an unpublished course everything is 404 (an editor can't tell it exists); on a published one the
-text reads and changes are 403 (but for draft notes, which any reader writes), while lessons, labs, import material,
-jobs and conversations stay 404 (they are never published).
+The sweep calls every route under a course (its chapters and files, its lessons and labs, its jobs and conversations)
+as another editor: everything is 404 (an editor can't tell it exists), but for the admin-only routes, 403.
 """
 
 from __future__ import annotations
@@ -12,9 +10,8 @@ import uuid
 
 from app.db import SessionLocal
 from app.models import ChatMessage, Job
-from app.security import access
 
-from .test_access import _calls, _private, _table
+from .test_access import _private, _table
 from .test_boundary import PARAM_RE
 
 # Path parameters that lead to a course (filled with the material's ids; any other parameter is 1). `sid` is, under
@@ -22,18 +19,15 @@ from .test_boundary import PARAM_RE
 COURSE_PARAMS = {"course_id", "chapter_id", "lesson_id", "number", "sid", "job_id", "rid"}
 
 
-async def _course(client, published: bool = False, admin=None) -> dict:  # noqa: ANN001
+async def _course(client) -> dict:  # noqa: ANN001
     r = await client.post("/api/courses", json={"name": f"Corso {uuid.uuid4().hex[:6]}", "chapters": ["Uno"]})
     assert r.status_code == 201, r.text
-    course = r.json()
-    if published:
-        assert (await admin.post(f"/api/courses/{course['id']}/publish")).status_code == 200
-    return course
+    return r.json()
 
 
-async def _material(client, published: bool = False, admin=None) -> dict:  # noqa: ANN001
+async def _material(client) -> dict:  # noqa: ANN001
     """A course with a lesson, its lab, a job and a conversation: the ids of each path parameter."""
-    course = await _course(client, published, admin)
+    course = await _course(client)
     r = await client.post("/api/lessons", json={"course_id": course["id"], "title": "Lezione"})
     assert r.status_code == 201, r.text
     lesson = r.json()
@@ -62,13 +56,6 @@ def _course_routes(app):  # noqa: ANN001
             yield r, method
 
 
-def _is_private(route) -> bool:  # noqa: ANN001
-    """Lessons, labs, jobs and conversations: never opened by publishing."""
-    calls = set(_calls(route.dependant))
-    return bool({access.private_access, access.job_access} & calls) or (
-        access.chat_access in calls and ("{sid}" in route.path or "{rid}" in route.path))
-
-
 def _url(path: str, ids: dict) -> str:
     if path.startswith("/api/chat/"):
         ids = {**ids, "sid": ids["chat_sid"]}
@@ -86,25 +73,11 @@ async def test_a_course_belongs_to_whoever_created_it(editor, admin):
     assert (await admin.patch(f"/api/courses/{course['id']}", json={"description": "dall'admin"})).status_code == 200
 
 
-async def test_another_editor_does_not_see_an_unpublished_course(editor, other_editor):
+async def test_another_editor_does_not_see_the_course(editor, other_editor):
     course = await _course(editor)
     assert all(c["id"] != course["id"] for c in (await other_editor.get("/api/courses")).json())
     assert all(c["id"] != course["id"] for c in (await other_editor.get("/api/tree")).json())
     assert (await other_editor.get(f"/api/courses/{course['id']}")).status_code == 404
-
-
-async def test_another_editor_reads_a_published_course_but_cannot_change_it(editor, other_editor, admin):
-    course = await _course(editor, published=True, admin=admin)
-    listed = [c for c in (await other_editor.get("/api/courses")).json() if c["id"] == course["id"]]
-    assert listed and not listed[0]["can_write"] and listed[0]["owner"] == "editor"
-    # The sidebar and the home page say whose it is, and that it is read-only.
-    tree = [c for c in (await other_editor.get("/api/tree")).json() if c["id"] == course["id"]]
-    assert tree and not tree[0]["can_write"] and tree[0]["owner"] == "editor"
-    home = [c for c in (await other_editor.get("/api/dashboard")).json()["courses"] if c["id"] == course["id"]]
-    assert home and not home[0]["can_write"] and home[0]["owner"] == "editor"
-    assert (await other_editor.get(f"/api/courses/{course['id']}")).status_code == 200
-    r = await other_editor.patch(f"/api/courses/{course['id']}", json={"description": "no"})
-    assert r.status_code == 403
 
 
 async def test_a_viewer_reads_every_course_and_changes_none(editor, viewer):
@@ -114,7 +87,7 @@ async def test_a_viewer_reads_every_course_and_changes_none(editor, viewer):
     assert (await viewer.patch(f"/api/courses/{course['id']}", json={"description": "no"})).status_code == 403
 
 
-async def test_every_route_of_an_unpublished_course_is_404_to_another_editor(app, editor, other_editor):
+async def test_every_route_of_a_course_is_404_to_another_editor(app, editor, other_editor):
     ids = await _material(editor)
     table = _table()
     for r, method in _course_routes(app):
@@ -124,24 +97,8 @@ async def test_every_route_of_an_unpublished_course_is_404_to_another_editor(app
         assert res.status_code == want, f"{method} {url} -> {res.status_code} {res.text[:200]}"
 
 
-async def test_every_change_to_a_published_course_is_403_to_another_editor(app, editor, other_editor, admin):
-    ids = await _material(editor, published=True, admin=admin)
-    table = _table()
-    for r, method in _course_routes(app):
-        url = _url(r.path, ids)
-        res = await other_editor.request(method, url)
-        if table[(method, r.path)] == "admin":
-            assert res.status_code == 403, f"{method} {url} -> {res.status_code}"
-        elif _is_private(r):
-            assert res.status_code == 404, f"{method} {url} -> {res.status_code} {res.text[:200]}"
-        elif method == "GET":
-            assert res.status_code != 403, f"{method} {url} -> 403"
-        else:
-            assert res.status_code == 403, f"{method} {url} -> {res.status_code} {res.text[:200]}"
-
-
 async def test_lessons_and_labs_are_their_course_owners(editor, other_editor, viewer, admin):
-    ids = await _material(editor, published=True, admin=admin)
+    ids = await _material(editor)
     lesson, course_id = ids["lesson_id"], ids["course_id"]
     for client, writes in ((editor, True), (viewer, False), (admin, True)):
         r = await client.get(f"/api/lessons/{lesson}")
@@ -154,7 +111,7 @@ async def test_lessons_and_labs_are_their_course_owners(editor, other_editor, vi
         assert r.status_code == 200 and r.json()["can_write"] is writes
         assert (await client.get(f"/api/courses/{course_id}/lessons/{ids['number']}/lab")).json()["can_write"] is writes
         assert [l["can_write"] for l in (await client.get("/api/lessons")).json() if l["id"] == lesson] == [writes]
-    # Another editor doesn't see them, even on a published course, nor can put a lesson into it.
+    # Another editor doesn't see them, nor can put a lesson into the course.
     assert all(l["id"] != lesson for l in (await other_editor.get("/api/lessons")).json())
     assert all(l["id"] != lesson for l in (await other_editor.get(f"/api/lessons?course_id={course_id}")).json())
     assert (await other_editor.post("/api/lessons", json={"course_id": course_id, "title": "Intrusa"})).status_code == 404
@@ -190,25 +147,27 @@ async def test_lists_search_and_export_show_only_what_one_may_read(editor, other
     r = await other_editor.post("/api/jobs/delete", json={"status": "succeeded"})
     assert ids["job_id"] not in r.json()["deleted"]
     assert (await editor.get(f"/api/jobs/{ids['job_id']}")).status_code == 200
-    # Published, the text is found by everybody; the job stays the owner's.
-    assert (await admin.post(f"/api/courses/{course['id']}/publish")).status_code == 200
-    assert found(await other_editor.get(f"/api/search?q={word}"))
-    assert all(j["id"] != ids["job_id"] for j in (await other_editor.get("/api/jobs")).json())
 
 
-async def test_a_job_belongs_to_whoever_started_it(editor, admin):
+async def test_a_job_belongs_to_whoever_started_it(editor, other_editor, admin):
+    from app.security.auth import user_by_username
+
+    from .conftest import ADMIN_USER
+
     ids = await _material(editor)
-    r = await editor.post(f"/api/courses/{ids['course_id']}/publish")
-    assert r.status_code == 403  # publishing is the admins'
-    r = await admin.post(f"/api/courses/{ids['course_id']}/publish")
-    job = (await admin.get(f"/api/jobs/{r.json()['job_id']}")).json()
-    assert job["user_id"] is not None and job["course_id"] == ids["course_id"]
-    # The course's owner sees the job the admin started on it.
-    assert (await editor.get(f"/api/jobs/{job['id']}")).status_code == 200
+    async with SessionLocal() as db:
+        job = Job(kind="demo.sleep", title="dall'admin", status="succeeded", course_id=ids["course_id"],
+                  user_id=(await user_by_username(db, ADMIN_USER)).id)
+        db.add(job)
+        await db.commit()
+        job_id = job.id
+    # The course's owner sees the job the admin started on it; another editor doesn't.
+    assert (await editor.get(f"/api/jobs/{job_id}")).status_code == 200
+    assert (await other_editor.get(f"/api/jobs/{job_id}")).status_code == 404
 
 
 async def test_a_conversation_is_its_authors(editor, other_editor, viewer, admin):
-    ids = await _material(editor, published=True, admin=admin)
+    ids = await _material(editor)
     course, sid = ids["course_id"], ids["chat_sid"]
     mine = (await editor.get(f"/api/chat/sessions?course_id={course}")).json()
     assert [s["id"] for s in mine] == [sid] and mine[0]["author"] == "editor"
@@ -218,10 +177,8 @@ async def test_a_conversation_is_its_authors(editor, other_editor, viewer, admin
     assert any(s["id"] == sid and s["author"] == "editor" for s in (await admin.get(f"/api/chat/sessions?course_id={course}")).json())
     assert (await admin.get(f"/api/chat/sessions/{sid}")).json()["author"] == "editor"
     # The assistant only works for whoever may change the course.
-    assert (await other_editor.post("/api/chat/sessions", json={"course_id": course})).status_code == 403
     assert (await viewer.post("/api/chat/sessions", json={"course_id": course})).status_code == 403
-    unpublished = await _course(editor)
-    assert (await other_editor.post("/api/chat/sessions", json={"course_id": unpublished["id"]})).status_code == 404
+    assert (await other_editor.post("/api/chat/sessions", json={"course_id": course})).status_code == 404
 
 
 async def test_ai_calls_and_costs_are_split_by_user(editor, admin):

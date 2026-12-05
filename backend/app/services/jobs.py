@@ -20,7 +20,7 @@ ACTIVE = ("queued", "running")
 FINISHED = ("succeeded", "failed", "cancelled")
 
 # Lower value = picked first.
-PRIORITY = {"interactive": 1, "normal": 5, "publish": 3, "maintenance": 9}
+PRIORITY = {"interactive": 1, "normal": 5, "maintenance": 9}
 
 
 async def enqueue(

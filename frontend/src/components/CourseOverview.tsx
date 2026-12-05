@@ -1,19 +1,18 @@
-// The page of a course: its lessons and the chapters of its text, publishing and downloads. The text itself (draft,
+// The page of a course: its lessons and the chapters of its text, and downloads. The text itself (draft,
 // outline, assistant) opens from here at /admin/courses/{id}/testo.
 import { useState } from "react";
 import { del, fmtDate, get } from "../lib/api";
 import { courseText } from "../lib/links";
-import { isAdmin, otherOwner, type Role } from "../lib/roles";
+import { otherOwner, type Role } from "../lib/roles";
 import { Icon } from "./icons";
 import LessonStatusPill, { type LessonStatus } from "./lessons/LessonStatus";
 import { NewLessonButton } from "./lessons/NewLesson";
-import { CoursePill, PublishedFlag } from "./pagekit";
+import { CoursePill } from "./pagekit";
 import type { Course, TreeCourse } from "./types";
 import { Confirm, Empty, ErrorBox, fmtWhen, Loading, Modal, toast, useApi } from "./ui";
 import { compileFull, latestPdf } from "./workspace/compile";
 import CourseSettings from "./workspace/CourseSettings";
 import Pop from "./workspace/Pop";
-import PublishControl from "./workspace/PublishControl";
 
 interface LessonRow {
   id: number;
@@ -60,8 +59,7 @@ function ReviewLine({ courseId, latest }: { courseId: number; latest: LatestRevi
   );
 }
 
-// Someone who may only read the course (a viewer, an editor on someone else's published course) gets no control that
-// changes it; an editor doesn't see the lessons and labs of others' courses at all (decision 125).
+// Someone who may only read the course (a viewer) gets no control that changes it.
 export default function CourseOverview({ courseId, role, userId }: { courseId: number; role?: Role; userId?: number }) {
   const course = useApi(() => get<Course>(`/api/courses/${courseId}`), [courseId]);
   const status = useApi(() => get<TreeCourse[]>("/api/tree").then((t) => t.find((c) => c.id === courseId)?.status), [courseId]);
@@ -123,7 +121,6 @@ export default function CourseOverview({ courseId, role, userId }: { courseId: n
           </div>
         </div>
         <div className="row co-actions">
-          {isAdmin(role) ? <PublishControl courseId={c.id} courseName={c.name} onChanged={() => void course.reload()} /> : <PublishedFlag published={c.published} />}
           <Pop
             label="Scarica"
             menuClass="co-dl-pop"

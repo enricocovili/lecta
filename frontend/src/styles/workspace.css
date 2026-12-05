@@ -96,23 +96,6 @@ body.ws-page {
     transform: scale(0.8);
   }
 }
-.pub-ctl {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin-right: 0.35rem;
-}
-.pub-state {
-  display: inline-flex;
-  align-items: center;
-  min-width: 3.4rem;
-}
-.pub-state .icon {
-  margin-right: 0.25rem;
-}
-.pub-state .link-btn {
-  font-size: inherit;
-}
 
 /* ------------------------------------------------------------------ rail (outline) */
 
@@ -1477,8 +1460,7 @@ body.ws-page {
   .wsb-rail,
   .wsb-ai,
   .wsb-caret,
-  .wsb-lbl,
-  .pub-state {
+  .wsb-lbl {
     display: none;
   }
   .wsb-title {
@@ -1492,17 +1474,6 @@ body.ws-page {
   .wsb-review {
     width: 40px;
     padding: 0;
-  }
-  .pub-ctl {
-    margin-right: 0.15rem;
-  }
-  .pub-ctl .switch > span:first-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
   }
   .ws-body {
     display: grid;

@@ -27,16 +27,13 @@ export async function backendGet<T>(ctx: Ctx, path: string): Promise<{ status: n
 }
 
 export interface Site {
+  /** The app's name, in the pages' titles. */
   title: string;
-  description: string;
-  /** Small kicker above the landing title (e.g. "Enrico Covili · Unimore"). */
-  byline?: string;
-  allow_indexing: boolean;
 }
 
 export async function getSite(ctx: Ctx): Promise<Site> {
   const r = await backendGet<Site>(ctx, "/api/public/site");
-  return r.data ?? { title: "Lecta", description: "", allow_indexing: false };
+  return r.data ?? { title: "Lecta" };
 }
 
 export function formatDate(value: string | null | undefined): string {

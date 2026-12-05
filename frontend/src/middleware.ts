@@ -19,7 +19,7 @@ const notFound = async (context: APIContext) => {
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname;
   const needsAuthInfo =
-    path === "/" || path.startsWith("/admin") || path === "/login" || path === "/setup" || path.startsWith("/courses") || path === "/search" ||
+    path === "/" || path.startsWith("/admin") || path === "/login" || path === "/setup" ||
     path.startsWith("/invito/"); // an invite page tells who is signed in already
   let me: Me = { authenticated: false };
   if (needsAuthInfo) {
@@ -44,9 +44,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (me.needs_setup && (path === "/" || path === "/login")) {
     return context.redirect("/setup");
   }
-  // A signed-in user's home is their dashboard; «?public» opens the public site as a visitor sees it.
-  if (path === "/" && me.authenticated && !context.url.searchParams.has("public")) {
-    return context.redirect("/admin");
+  // There is no public site: `/` is the dashboard, or the sign-in.
+  if (path === "/") {
+    return context.redirect(me.authenticated ? "/admin" : "/login");
   }
   return next();
 });

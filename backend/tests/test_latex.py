@@ -1,4 +1,4 @@
-"""Compile service, diagnostics, figure cache, sandbox, publishing."""
+"""Compile service, diagnostics, figure cache, sandbox."""
 
 from __future__ import annotations
 
@@ -6,8 +6,6 @@ import fitz
 import pytest
 
 from app.services import templates, texlog
-
-from .conftest import wait_job
 
 
 async def _course(admin, name="LaTeX test", chapters=("Primo", "Secondo")):
@@ -200,68 +198,6 @@ async def test_save_conflict_detection(admin):
         f"/api/courses/{c['id']}/files/content", json={"path": path, "content": "B", "base_blob": cur["blob"]}
     )
     assert r.status_code == 409
-
-
-async def test_publish_flow(admin, anon, worker):
-    from app.pipeline import publish as publish_pipe
-
-    c = await _course(admin, "Pubblicato", chapters=("Alfa", "Beta"))
-    cid = c["id"]
-    a, b = c["chapters"]
-    await _put(admin, cid, a["path"], "\\chapter{Alfa}\nTesto alfa.\n\\todo[inline]{nota privata di revisione}\n\\newpage Altra pagina.\n")
-    await _put(admin, cid, b["path"], "\\chapter{Beta}\nTesto beta.\n")
-    assert (await admin.get(f"/api/courses/{cid}/publish")).json()["state"] == "off"
-
-    # ON: public from now on, first build queued.
-    r = await admin.post(f"/api/courses/{cid}/publish")
-    assert r.json()["published"] and r.json()["state"] == "preparing"
-    job = await wait_job(admin, r.json()["job_id"], timeout=240)
-    assert job["status"] == "succeeded", job
-    assert (await admin.get(f"/api/courses/{cid}/publish")).json()["state"] == "online"
-
-    listing = (await anon.get("/api/public/courses")).json()
-    pub = next(x for x in listing if x["slug"] == c["slug"])
-    assert pub["chapter_count"] == 2
-    detail = (await anon.get(f"/api/public/courses/{c['slug']}")).json()
-    assert [ch["title"] for ch in detail["chapters"]] == ["Alfa", "Beta"]
-    full = await anon.get(pub["pdf_url"])
-    assert full.status_code == 200 and full.headers["content-type"] == "application/pdf"
-    text = "".join(p.get_text() for p in fitz.open(stream=full.content, filetype="pdf"))
-    assert "Testo alfa" in text and "Testo beta" in text
-    assert "nota privata" not in text  # review notes hidden
-    ch_pdf = await anon.get(detail["chapters"][1]["pdf_url"])
-    ch_text = "".join(p.get_text() for p in fitz.open(stream=ch_pdf.content, filetype="pdf"))
-    assert "Testo beta" in ch_text and "Testo alfa" not in ch_text
-
-    # Nothing changed: the automatic pass queues nothing.
-    assert cid not in await publish_pipe.republish_pass(0)
-    # A later edit is published automatically once the course is quiet.
-    await _put(admin, cid, b["path"], "\\chapter{Beta}\nTesto beta MODIFICATO.\n")
-    assert (await admin.get(f"/api/courses/{cid}/publish")).json()["state"] == "updating"
-    assert cid not in await publish_pipe.republish_pass(3600)  # not quiet long enough
-    assert cid in await publish_pipe.republish_pass(0)
-    jobs = (await admin.get("/api/jobs")).json()
-    auto = max((j for j in jobs if j["kind"] == "publish" and j.get("course_id") == cid), key=lambda j: j["id"])
-    assert (await wait_job(admin, auto["id"], timeout=240))["status"] == "succeeded"
-    full2 = await anon.get(pub["pdf_url"])
-    assert "MODIFICATO" in "".join(p.get_text() for p in fitz.open(stream=full2.content, filetype="pdf"))
-    assert cid not in await publish_pipe.republish_pass(0)
-
-    # A broken edit: the rebuild fails and the previous PDF stays online.
-    await _put(admin, cid, b["path"], "\\chapter{Beta}\n\\begin{itemize}\nrotto\n")
-    assert cid in await publish_pipe.republish_pass(0)
-    jobs = (await admin.get("/api/jobs")).json()
-    auto = max((j for j in jobs if j["kind"] == "publish" and j.get("course_id") == cid), key=lambda j: j["id"])
-    assert (await wait_job(admin, auto["id"], timeout=240))["status"] == "failed"
-    state = (await admin.get(f"/api/courses/{cid}/publish")).json()
-    assert state["state"] == "failed" and state["error"]
-    assert (await anon.get(pub["pdf_url"])).content == full2.content
-    assert cid not in await publish_pipe.republish_pass(0)  # no retry loop until something changes
-
-    # OFF hides everything again.
-    await admin.post(f"/api/courses/{cid}/unpublish")
-    assert (await anon.get(pub["pdf_url"])).status_code == 404
-    assert (await anon.get(f"/api/public/courses/{c['slug']}")).status_code == 404
 
 
 def test_texlog_parser():

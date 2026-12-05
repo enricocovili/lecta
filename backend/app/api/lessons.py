@@ -93,7 +93,7 @@ async def _marks(db: AsyncSession, lesson_id: int, user_id: int) -> set[int]:
 
 async def _course(db: AsyncSession, course_id: int, acc: Access) -> Course:
     """A course named in a request's body, that the lesson goes into: the user must be able to change it."""
-    return check(acc, await db.get(Course, course_id), write=True, private=True)
+    return check(acc, await db.get(Course, course_id), write=True)
 
 
 # --------------------------------------------------------------------------- lessons
@@ -113,7 +113,7 @@ class LessonPatch(BaseModel):
 @router.get("/lessons")
 async def list_lessons(course_id: int | None = None, acc: Access = Depends(private_access), db: AsyncSession = Depends(get_db)) -> list[dict]:
     q = (
-        select(Lesson, Course).join(Course, Course.id == Lesson.course_id).where(readable(acc.user, private=True))
+        select(Lesson, Course).join(Course, Course.id == Lesson.course_id).where(readable(acc.user))
         .order_by(Lesson.updated_at.desc(), Lesson.id.desc())
     )
     if course_id is not None:

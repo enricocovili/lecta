@@ -99,21 +99,6 @@ a.pg-row-title:hover {
   vertical-align: 1px;
 }
 
-/* published flag (Pubblicata / Privata) */
-.pg-pubflag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.9rem;
-  color: var(--fg-muted);
-  white-space: nowrap;
-}
-.pg-pubflag .icon {
-  color: var(--fg-faint);
-}
-.pg-pubflag.on .icon {
-  color: var(--ok-dot);
-}
 /* ------------------------------------------------------------------ courses */
 
 .pg-continue {

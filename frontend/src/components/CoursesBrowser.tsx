@@ -1,13 +1,13 @@
-// The home page: the user's subjects, each with its state and whether it is published (decision 134).
+// The home page: the user's subjects, each with its state (decision 134).
 import { useEffect, useState } from "react";
 import { get, post } from "../lib/api";
 import { courseText } from "../lib/links";
-import { canCreate, isAdmin, otherOwner, type Role } from "../lib/roles";
+import { canCreate, otherOwner, type Role } from "../lib/roles";
 import { Icon } from "./icons";
 import { NewLessonButton } from "./lessons/NewLesson";
-import { COURSE_TONE, CoursePill, courseStateText, fmtUpdated, PublishedFlag, useCourseStates, type CourseState } from "./pagekit";
+import { COURSE_TONE, CoursePill, courseStateText, fmtUpdated, useCourseStates, type CourseState } from "./pagekit";
 import type { Course } from "./types";
-import { Confirm, Dot, Empty, ErrorBox, Loading, Modal, Seg, Switch, toast, toastError, useApi, useLocalStorage, usePoll } from "./ui";
+import { Dot, Empty, ErrorBox, Loading, Modal, Seg, toastError, useApi, useLocalStorage, usePoll } from "./ui";
 
 export const LANGUAGES = [
   { code: "it", label: "Italiano" },
@@ -105,10 +105,6 @@ export function NewCourseModal({ onClose, onCreated }: { onClose: () => void; on
   );
 }
 
-function pdfHref(c: { id: number; slug: string; published: boolean }) {
-  return c.published ? `/api/public/courses/${c.slug}.pdf` : `/api/courses/${c.id}/pdf`;
-}
-
 function chapterCount(c: Course, st: CourseState | undefined) {
   const n = c.chapter_count ?? st?.chapter_count ?? 0;
   return `${n} ${n === 1 ? "capitolo" : "capitoli"}`;
@@ -126,53 +122,6 @@ function fixHref(c: Course, st: CourseState | undefined): string | null {
   return courseText(c.id, { chapter: fe?.chapter_id, ask: `L'ultima compilazione è fallita${where}${fe?.message ? `: ${fe.message}` : ""}. Puoi correggere?` });
 }
 
-/** Publishing is ON/OFF: while ON the site always shows the latest version (rebuilt automatically). */
-function PublishSwitch({ course, updating, onChanged }: { course: Course; updating: boolean; onChanged: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-
-  const publish = async () => {
-    setBusy(true);
-    try {
-      await post(`/api/courses/${course.id}/publish`);
-      toast("La materia è pubblica: il PDF si sta preparando");
-      onChanged();
-    } catch (e) {
-      toastError(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <Switch
-        label={course.published ? (updating ? "Aggiornamento…" : "Pubblicata") : "Privata"}
-        checked={course.published}
-        disabled={busy}
-        onChange={(v) => (v ? publish() : setConfirm(true))}
-      />
-      {confirm && (
-        <Confirm
-          title="Rendere privata?"
-          message={
-            <>
-              <strong>{course.name}</strong> sparirà dal sito pubblico e il PDF non sarà più scaricabile. Puoi ripubblicarla quando vuoi.
-            </>
-          }
-          confirmLabel="Rendi privata"
-          danger
-          onConfirm={async () => {
-            await post(`/api/courses/${course.id}/unpublish`);
-            onChanged();
-          }}
-          onClose={() => setConfirm(false)}
-        />
-      )}
-    </>
-  );
-}
-
 /** «Continua: <title>» into the lesson last written in (decision 136), on the card and under the row of the list. */
 function ContinueLink({ c }: { c: Course }) {
   if (!c.last_lesson) return null;
@@ -187,14 +136,13 @@ function ContinueLink({ c }: { c: Course }) {
   );
 }
 
-function CourseCard({ c, st, owner, admin, onChanged }: { c: Course; st: CourseState | undefined; owner: string | null; admin: boolean; onChanged: () => void }) {
+function CourseCard({ c, st, owner }: { c: Course; st: CourseState | undefined; owner: string | null }) {
   const state = courseStateText(st);
   const fix = fixHref(c, st);
   return (
     <div className="card pg-course-card">
       <div className="row between pg-nw">
         <CoursePill status={st?.ai_running ? "working" : st?.status} />
-        {admin ? <PublishSwitch course={c} updating={st?.active_job?.kind === "publish"} onChanged={onChanged} /> : <PublishedFlag published={c.published} />}
       </div>
       <a className="card-link pg-course-name" href={`/admin/courses/${c.id}`}>
         {c.name}
@@ -230,7 +178,7 @@ function CourseCard({ c, st, owner, admin, onChanged }: { c: Course; st: CourseS
           <Icon name="sparkles" />
           Apri
         </a>
-        <a className="btn" href={pdfHref(c)} target="_blank" rel="noreferrer">
+        <a className="btn" href={`/api/courses/${c.id}/pdf`} target="_blank" rel="noreferrer">
           <Icon name="download" />
           PDF
         </a>
@@ -259,11 +207,6 @@ export default function CoursesBrowser({ role, userId }: { role?: Role; userId?:
   }, []);
 
   const stateOf = (id: number) => (states.data ?? []).find((s) => s.id === id);
-  const changed = () => {
-    void reload();
-    void states.reload();
-    window.dispatchEvent(new Event("lecta:tree-changed"));
-  };
   const courses = (data ?? []).filter((c) =>
     `${c.name} ${c.academic_year ?? ""} ${c.tags.join(" ")}`.toLowerCase().includes(filter.toLowerCase()),
   );
@@ -311,7 +254,7 @@ export default function CoursesBrowser({ role, userId }: { role?: Role; userId?:
       ) : view === "grid" ? (
         <div className="pg-course-grid">
           {courses.map((c) => (
-            <CourseCard key={c.id} c={c} st={stateOf(c.id)} owner={otherOwner(c, userId)} admin={isAdmin(role)} onChanged={changed} />
+            <CourseCard key={c.id} c={c} st={stateOf(c.id)} owner={otherOwner(c, userId)} />
           ))}
         </div>
       ) : (
@@ -332,10 +275,6 @@ export default function CoursesBrowser({ role, userId }: { role?: Role; userId?:
                         {metaLine(c, st)}
                       </div>
                     </div>
-                    <span className="pg-row-flag hide-mobile">
-                      <PublishedFlag published={c.published} />
-                    </span>
-                    <span className="muted small show-mobile">{c.published ? "Pubblicata" : "Privata"}</span>
                     <Icon name="chevron-right" className="faint" />
                   </a>
                   <ContinueLink c={c} />

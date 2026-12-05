@@ -974,3 +974,16 @@ with an assistant that can touch everything. API contract in `docs/AI-WORKSPACE.
      The worker no longer keeps ~700 MB of model in memory. Full-text search over the files (`project_files.tsv`) is a
      different thing and stays. *Alternatives:* keeping lexical retrieval only (the assistant's `grep` does the same
      job within a course).
+145. **No public site: courses are never published.** With the study text on its way out (142) there is nothing left
+     worth a public reader, and the lessons already have their own share links. Removed: the publishing switch and
+     `/api/courses/{id}/publish`, the publish job and the automatic rebuild of a published course
+     (`LECTA_REPUBLISH_QUIET_S`, `pipeline/publish.py`), the public API but `/api/public/site` (its name only) and the
+     shared lessons' `/api/public/lesson/…`, the public pages (home, `/courses/<slug>`, `/search`) and their reader, the
+     «Vista pubblica» link, and the description, byline and indexing switch of the site settings. Editors now read only
+     their own courses (`readable` / `can_read` lose the published case and the `private` flag), so lessons and labs
+     follow the same rule as the rest. `/` sends a signed-in user to `/admin` and everyone else to `/login`; robots.txt
+     disallows everything. Migration 0038 drops `publications` and `courses.published`, `current_publication_id` and
+     `publish_requested_at`, deletes the finished publish jobs and builds (cancelling active ones) and strips the
+     removed site settings; the downgrade makes the empty table and the columns again (every course unpublished). The
+     PDFs of past publications stay in the blob store. *Alternatives:* keeping a read-only public listing of PDFs
+     (the PDF itself goes with the study text).

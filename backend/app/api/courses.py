@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_db
-from ..models import Chapter, Course, Lesson, ProjectFile, Publication, User
+from ..models import Chapter, Course, Lesson, ProjectFile, User
 from ..security.access import Access, access, can_write, check, readable
 from ..services import overview, projects
 from ..services.texttools import slugify
@@ -74,7 +74,7 @@ def chapter_out(ch: Chapter) -> dict[str, Any]:
 
 
 def course_out(
-    c: Course, acc: Access, owner: str | None, chapters: list[Chapter] | None = None, pub: Publication | None = None
+    c: Course, acc: Access, owner: str | None, chapters: list[Chapter] | None = None
 ) -> dict[str, Any]:
     out: dict[str, Any] = {
         "id": c.id,
@@ -90,14 +90,11 @@ def course_out(
         "engine": c.engine,
         "has_preamble_override": bool(c.preamble_override),
         "guidelines": c.guidelines or "",
-        "published": c.published,
         "created_at": c.created_at,
         "updated_at": c.updated_at,
     }
     if chapters is not None:
         out["chapters"] = [chapter_out(ch) for ch in chapters]
-    if pub is not None:
-        out["publication"] = {"id": pub.id, "created_at": pub.created_at, "pdf_size": pub.pdf_size}
     return out
 
 
@@ -131,7 +128,7 @@ async def list_courses(acc: Access = Depends(access), db: AsyncSession = Depends
             await db.execute(
                 select(Lesson.course_id, Lesson.number, Lesson.title, Lesson.status)
                 .join(Course, Course.id == Lesson.course_id)
-                .where(readable(acc.user, private=True))
+                .where(readable(acc.user))
                 .distinct(Lesson.course_id)
                 .order_by(Lesson.course_id, Lesson.updated_at.desc(), Lesson.id.desc())
             )
@@ -166,9 +163,8 @@ async def create_course(body: CourseIn, acc: Access = Depends(access), db: Async
 @router.get("/courses/{course_id}")
 async def get_course(course_id: int, acc: Access = Depends(access), db: AsyncSession = Depends(get_db)) -> dict:
     c = await load_course(db, course_id, acc)
-    pub = await db.get(Publication, c.current_publication_id) if c.current_publication_id else None
     owner = await db.get(User, c.owner_id)
-    out = course_out(c, acc, owner.username if owner else None, await projects.chapters_of(db, c.id), pub)
+    out = course_out(c, acc, owner.username if owner else None, await projects.chapters_of(db, c.id))
     out["preamble_override"] = c.preamble_override
     return out
 
@@ -269,13 +265,11 @@ async def tree(acc: Access = Depends(access), db: AsyncSession = Depends(get_db)
             "id": c.id,
             "name": c.name,
             "slug": c.slug,
-            "published": c.published,
             "owner_id": c.owner_id,
             "owner": names.get(c.owner_id),
             "can_write": can_write(acc.user, c),
             "chapters": by_course.get(c.id, []),
             "status": states.get(c.id, {}).get("status", "ok"),
-            "sources": states.get(c.id, {}).get("sources", 0),
             "pending_reviews": states.get(c.id, {}).get("pending_reviews", 0),
         }
         for c in courses

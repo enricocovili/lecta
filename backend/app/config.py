@@ -35,8 +35,6 @@ class Config:
     # auto: Secure cookie when the request arrived over HTTPS (X-Forwarded-Proto).
     cookie_secure: str = _env("LECTA_COOKIE_SECURE", "auto")  # auto | always | never
     log_level: str = _env("LECTA_LOG_LEVEL", "INFO")
-    # Published courses are rebuilt after this many seconds without changes.
-    republish_quiet_s: int = int(_env("LECTA_REPUBLISH_QUIET_S", "120"))
 
     @classmethod
     def database_url(cls) -> str:

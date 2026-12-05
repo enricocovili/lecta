@@ -58,7 +58,7 @@ _DEFAULT_PREAMBLE = r"""% Lecta default preamble.
 \usepackage{enumitem}
 \usepackage[most]{tcolorbox}
 \setlength{\marginparwidth}{2cm}  % what todonotes wants, or it warns on every build
-\usepackage{todonotes}  % review notes: \todo[inline]{...}, hidden when published (option disable)
+\usepackage{todonotes}  % review notes: \todo[inline]{...}
 \usepackage{soul}       % \ul{...} underlines, \hl{...} highlights: unlike \underline, they break across lines
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc,shapes,shapes.geometric,fit,backgrounds,

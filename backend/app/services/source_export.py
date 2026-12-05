@@ -1,4 +1,4 @@
-"""The LaTeX project of a course as a zip (working version download, and the public source download)."""
+"""The LaTeX project of a course as a zip (the «Sorgente LaTeX» download)."""
 
 from __future__ import annotations
 
@@ -24,29 +24,26 @@ LaTeX project exported from Lecta on {date}.
   figures/        TikZ drawings, pulled into the chapters with \\input
 
 Build:  pdflatex main.tex   (twice, for the table of contents)   — or latexmk -pdf main.tex
-Needs a full TeX Live (tikz, pgfplots, tcolorbox, circuitikz, ...).{public}
+Needs a full TeX Live (tikz, pgfplots, tcolorbox, circuitikz, ...).
 """
 
 
-def build_source_zip(files: dict[str, bytes], *, name: str, public: bool = False) -> bytes:
+def build_source_zip(files: dict[str, bytes], *, name: str) -> bytes:
     """A zip of the project. `files` maps path → content (preamble.tex included)."""
     buf = io.BytesIO()
     now = datetime.now(UTC)
-    note = "\nThis is the published version: review notes are hidden (see the first line of preamble.tex)." if public else ""
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        z.writestr("README.txt", README.format(name=name, rule="=" * len(name), date=now.strftime("%Y-%m-%d"), public=note))
+        z.writestr("README.txt", README.format(name=name, rule="=" * len(name), date=now.strftime("%Y-%m-%d")))
         for path, data in sorted(files.items()):
             z.writestr(zipfile.ZipInfo(path, date_time=now.timetuple()[:6]), data, compress_type=zipfile.ZIP_DEFLATED)
     return buf.getvalue()
 
 
-async def project_files(db: AsyncSession, course: Course, *, public: bool = False) -> dict[str, bytes]:
+async def project_files(db: AsyncSession, course: Course) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
     for pf in await projects.get_files(db, course.id):
         files[pf.path] = blobs.read_bytes(pf.blob)
     pre = templates.with_compat(await projects.preamble_for(db, course))
-    if public:
-        pre = "\\PassOptionsToPackage{disable}{todonotes}\n" + pre
     files["preamble.tex"] = pre.encode()
     return files
 

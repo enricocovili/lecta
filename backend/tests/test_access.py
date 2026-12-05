@@ -5,7 +5,7 @@ always a decision. The levels (`security/auth.py`):
 
 * viewer: any signed-in user (reads of content, their own account);
 * editor: editors and admins (writing content, the assistant, imports, compiling);
-* admin: admins only (settings, providers, prompts, costs, publishing and lesson share links, diagnostics).
+* admin: admins only (settings, providers, prompts, costs, lesson share links, diagnostics).
 
 Anonymous callers get 404 on all of them (`test_boundary.py`); a signed-in user below the level gets 403.
 """
@@ -43,7 +43,6 @@ VIEWER = """
     GET    /api/courses/{course_id}/builds/latest
     GET    /api/courses/{course_id}/builds/{build_id}/log
     GET    /api/courses/{course_id}/pdf
-    GET    /api/courses/{course_id}/publish
     GET    /api/chat/sessions
     GET    /api/chat/sessions/{sid}
     GET    /api/chat/replies/{rid}/events
@@ -124,8 +123,6 @@ ADMIN = """
     GET    /api/diag/sse
     POST   /api/diag/upload
     POST   /api/diag/jobs/demo
-    POST   /api/courses/{course_id}/publish
-    POST   /api/courses/{course_id}/unpublish
     GET    /api/settings
     POST   /api/settings/template/reset
     GET    /api/settings/{section}

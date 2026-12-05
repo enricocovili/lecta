@@ -272,7 +272,7 @@ async def require_editor(ctx: AuthContext = Depends(require_user)) -> AuthContex
 
 
 async def require_admin(ctx: AuthContext = Depends(require_user)) -> AuthContext:
-    """Settings, providers, prompts, costs, publishing and share links, users."""
+    """Settings, providers, prompts, costs, share links, users."""
     if not has_role(ctx.user, "admin"):
         raise forbidden()
     return ctx

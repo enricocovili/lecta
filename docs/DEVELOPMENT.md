@@ -18,7 +18,7 @@ scripts/e2e.sh             # browser tests (Playwright/Chromium in Docker) on an
 docker-compose.yml     the stack (no ports, webnet external)
 backend/               FastAPI app + worker (same image)
   app/api/             routers            app/egress/   AI gateway + provider adapters (tool calling)
-  app/pipeline/        publishing, the assistants (turns, tooling; agent, agent_tools; lesson_agent, lab_agent), indexing
+  app/pipeline/        the assistants (turns, tooling; agent, agent_tools; lesson_agent, lab_agent)
   app/services/        projects, compile client, blocks + draft (typeset draft), source_export, settings…
   app/security/        auth, CSRF, ASGI guard       alembic/   migrations
   tests/               pytest suite (+ synthetic fixtures)

@@ -13,7 +13,7 @@ export default function PdfPane({
   readOnly,
   onFix,
 }: {
-  course: { id: number; slug: string; published: boolean };
+  course: { id: number };
   revision: number;
   active: boolean;
   readOnly: boolean;

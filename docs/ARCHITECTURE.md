@@ -34,7 +34,7 @@ reasoning behind every change since.
 |--------------------|--------------|----------|
 | `lecta-frontend` | Node server: Astro SSR + React islands, streaming `/api` proxy (HTTP, SSE, WebSocket, large uploads) | internal, webnet |
 | `backend`          | FastAPI: auth, API, chat streaming | internal, egress |
-| `worker`           | Postgres-backed job queue (indexing, publishing) | internal, egress |
+| `worker`           | Postgres-backed job queue | internal, egress |
 | `latex`            | TeX Live compile service over a unix socket | **none** |
 | `db`               | PostgreSQL 17 + pgvector | internal |
 
@@ -51,15 +51,14 @@ reasoning behind every change since.
   (`frontend/src/middleware.ts`); menus and the settings sections hide what the role can't use, but that is only
   courtesy, the API checks every call. `tests/test_boundary.py` sweeps every route × method anonymously; `tests/test_access.py` lists every route's
   level and fails on a route it doesn't list.
-* **Ownership**: every course has an owner (`security/access.py`). Editors read their own courses and the published
-  ones and change only their own; viewers read every course; admins read and change everything. A course the user
-  can't read is 404, one they can't change 403. Lessons and labs are private to the owner (and admins,
-  viewers) even when the course is published; a job belongs to whoever started it and to its course's owner;
+* **Ownership**: every course has an owner (`security/access.py`). Editors read and change only their own courses;
+  viewers read every course; admins read and change everything. A course the user
+  can't read is 404, one they can't change 403. A job belongs to whoever started it and to its course's owner;
   a conversation with the assistant to its author (admins see all), and asking it needs the right to change the course. Search
   and the home page only look in the courses the user may read. `tests/test_ownership.py` calls every route under a course as another
   editor. The course JSON (`/api/courses`, `/api/tree`, the home page's courses) carries `owner` and `can_write`: the
   UI shows others' courses as «di <owner>» and, when `can_write` is false, the course page and its text read-only (no
-  assistant, writing in place, structure, settings, compile or new lessons); publishing controls are only for admins.
+  assistant, writing in place, structure, settings, compile or new lessons).
   Lessons (`/api/lessons`, `/api/lessons/{id}`) carry `can_write` too: a viewer opens them read-only, like a share
   link's read mode (no tools, notes, pages, assistant, nor any unsafe request), and share links are
   offered only to admins.

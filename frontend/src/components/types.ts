@@ -20,7 +20,6 @@ export interface Course {
   has_preamble_override: boolean;
   guidelines?: string;
   preamble_override?: string | null;
-  published: boolean;
   created_at: string;
   updated_at: string;
   owner_id?: number | null;
@@ -32,7 +31,6 @@ export interface Course {
   /** The lesson last written in (`/api/courses`), when the user may see the course's lessons. */
   last_lesson?: { number: number; title: string; status: string } | null;
   chapters?: Chapter[];
-  publication?: { id: number; created_at: string; pdf_size: number };
 }
 
 export interface Job {
@@ -73,7 +71,6 @@ export interface TreeCourse {
   id: number;
   name: string;
   slug: string;
-  published: boolean;
   chapters: { id: number; title: string; path: string; position: number }[];
   /** ok | working | error */
   status?: string;

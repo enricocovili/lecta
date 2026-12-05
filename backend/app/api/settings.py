@@ -52,30 +52,8 @@ async def put_settings(section: str, value: dict[str, Any] = Body(...), db: Asyn
         from ..egress import gate
 
         await gate.validate_role_settings(db, value)
-    before = (await settings_svc.get_section(db, section)).model_dump(mode="json")
     try:
         saved = await settings_svc.set_section(db, section, value)
     except ValidationError as e:
         raise HTTPException(status_code=422, detail=e.errors(include_url=False)) from e
-    if section in ("template", "latex") and before != saved.model_dump(mode="json"):
-        await _touch_published(db, section, before, saved.model_dump(mode="json"))
     return saved.model_dump(mode="json")
-
-
-async def _touch_published(db: AsyncSession, section: str, before: dict[str, Any], after: dict[str, Any]) -> None:
-    """A new global preamble or engine changes the PDF of published courses that use it: republish them."""
-    from datetime import UTC, datetime
-
-    from sqlalchemy import update
-
-    from ..models import Course
-
-    q = update(Course).where(Course.published.is_(True))
-    if section == "template":
-        q = q.where(Course.preamble_override.is_(None))
-    elif before.get("engine") != after.get("engine"):
-        q = q.where(Course.engine.is_(None))
-    else:
-        return
-    await db.execute(q.values(updated_at=datetime.now(UTC)))
-    await db.commit()

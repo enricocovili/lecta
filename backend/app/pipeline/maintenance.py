@@ -1,4 +1,4 @@
-"""Periodic housekeeping run by the worker."""
+"""Housekeeping run by the worker when it starts."""
 
 from __future__ import annotations
 
@@ -19,20 +19,5 @@ def remove_audit_copies() -> None:
         log.info("removed the old audit payload copies")
 
 
-async def housekeeping() -> None:
-    """Hourly clean-up."""
-    from .publish import prune_auto_publish_jobs
-
-    n = await prune_auto_publish_jobs()
-    if n:
-        log.info("removed %s old automatic publish job(s)", n)
-
-
-async def loop() -> None:
+async def run() -> None:
     await asyncio.to_thread(remove_audit_copies)
-    while True:
-        try:
-            await housekeeping()
-        except Exception:
-            log.exception("maintenance failed")
-        await asyncio.sleep(3600)

@@ -1,10 +1,10 @@
 // The course workspace: the draft of the document in the middle, the outline on the left and the AI
 // assistant on the right. /admin/courses/{id}/testo?chapter={id} scrolls to a chapter, ?chat=1 opens the
-// assistant, ?ask=… prefills its message box. Whoever may not change the course (`can_write`: a viewer, an editor on
-// someone else's published course) reads it: no assistant, no writing in place, no structure or settings, no compile.
+// assistant, ?ask=… prefills its message box. Whoever may not change the course (`can_write`: a viewer) reads
+// it: no assistant, no writing in place, no structure or settings, no compile.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { get } from "../../lib/api";
-import { isAdmin, otherOwner, type Role } from "../../lib/roles";
+import { otherOwner, type Role } from "../../lib/roles";
 import { Icon } from "../icons";
 import { NewLessonButton } from "../lessons/NewLesson";
 import type { Course } from "../types";
@@ -394,7 +394,6 @@ export default function CourseWorkspace({ courseId, role, userId }: { courseId: 
         course={course}
         readOnly={!canWrite}
         owner={otherOwner(course, userId)}
-        admin={isAdmin(role)}
         lessons={privateRead}
         busy={assistant.busy}
         compiling={compiling}
@@ -404,7 +403,6 @@ export default function CourseWorkspace({ courseId, role, userId }: { courseId: 
         onToggleAi={() => (phone ? setMtab(mtab === "ai" ? "doc" : "ai") : setAiOpen(!aiOpen))}
         onDownloadPdf={downloadPdf}
         onSettings={() => setSettings(true)}
-        onPublishChanged={() => void refresh()}
       />
 
       <div className={`ws-body ${showRail && !compact ? "with-rail" : ""} ${showAi && !phone ? "with-ai" : ""}`}>

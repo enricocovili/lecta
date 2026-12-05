@@ -1,13 +1,12 @@
 # The workspace
 
-How a course is worked on, read and published. The API of the draft and the assistant is in
+How a course is worked on and read. The API of the draft and the assistant is in
 [AI-WORKSPACE.md](AI-WORKSPACE.md); lessons and labs in [LESSONS.md](LESSONS.md) and [LABS.md](LABS.md).
 
 ## A course
 
 **A course** opens on its page (`/admin/courses/{id}`): its **lessons** (with the «Completata» switch and «Nuova
-lezione»), the **chapters** of its text (one click opens the text at that chapter), publishing ON/OFF, the PDF and LaTeX
-downloads and the course settings. **Apri il testo** leads into the text. A **Laboratori** section lists the labs of its
+lezione»), the **chapters** of its text (one click opens the text at that chapter), the PDF and LaTeX downloads and the course settings. **Apri il testo** leads into the text. A **Laboratori** section lists the labs of its
 lessons (files and comments), each a click from its lab and its lesson.
 
 The text of a course opens at `/admin/courses/{id}/testo`: the centre is the **draft**, the left rail is the outline
@@ -18,14 +17,9 @@ the top left goes back to the course page.
 
 * **Draft vs. PDF**: the draft is typeset by the same LaTeX as the PDF, with the course's own preamble, but **block by
   block** (see [AI-WORKSPACE.md](AI-WORKSPACE.md#draft-typeset-by-latex-blocks-as-svg)); the first view of a course takes
-  a couple of seconds per chapter. The PDF tab compiles the whole document on demand; publishing always uses the full
-  build.
-* **Downloads**: *Sorgente LaTeX* and *PDF* (compiled now). The public pages offer the PDF and the LaTeX source of the
-  published version from one «Scarica» menu (built with every publish).
-* **Publishing is ON/OFF** (top bar of the course, or the switch on the Home). While ON, the public site shows the latest
-  version: every change (imports, assistant) is rebuilt automatically about 2 minutes after the course stops changing
-  (`LECTA_REPUBLISH_QUIET_S`). The public build is a clean full build without `\review` markers, split per chapter for
-  the reader. If a rebuild fails, the previous PDF stays online and the course shows the error.
+  a couple of seconds per chapter. The PDF tab compiles the whole document on demand.
+* **Downloads**: *Sorgente LaTeX* and *PDF* (compiled now). Nothing is published: there is no public site
+  (DECISIONS 145).
 * **Writing by hand**: a double click on a block of the draft (or F2 on it) opens its text in place, as LaTeX: write
   anything there, blank lines make new paragraphs, empty removes the block. Ctrl+Enter (or *Salva*) writes it into the
   chapter and shows it typeset; Esc leaves it as it was. If the assistant changed that block meanwhile, the write is
@@ -72,8 +66,7 @@ The assistant needs a model with tool support: Settings → Models → *Assisten
 ## Search and export
 
 * **Search** (`/admin/search`): full-text over all course text (per-course text-search configuration, highlighted
-  snippets), plus course/chapter titles and uploaded file names. The public `/search` covers published course and
-  chapter titles only.
+  snippets), plus course/chapter titles and uploaded file names.
 * **Export all** (Settings → Backup & export): a streamed zip of every course's sources (including the preamble in use),
-  the latest draft PDF and the published PDF, optionally with the uploaded originals. Backups of the whole installation:
+  and the latest draft PDF, optionally with the uploaded originals. Backups of the whole installation:
   [DEPLOY.md](DEPLOY.md#backup-and-restore).

@@ -1,4 +1,4 @@
-"""Search, export, SyncTeX, publish warnings, audit retention, figure regeneration, injection fences."""
+"""Search, export, SyncTeX, audit retention, injection fences."""
 
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ async def test_admin_full_text_search(admin, anon):
     assert any(t["title"] == "Analisi" for t in r["titles"])
     # The public never gets source search.
     assert (await anon.get("/api/search", params={"q": "Lagrange"})).status_code == 404
-    assert (await anon.get("/api/public/search", params={"q": "Lagrange"})).json() == []
 
 
 async def test_export_all_zip(admin):
