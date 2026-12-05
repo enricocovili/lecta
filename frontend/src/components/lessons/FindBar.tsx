@@ -109,11 +109,18 @@ export function FindBar({
   find,
   where,
   onClose,
+  placeholder = "Cerca nelle slide e negli appunti",
+  label = "Cerca nella lezione",
+  readingText = "Leggo le slide…",
 }: {
   find: ReturnType<typeof useLessonFind>;
   /** where the occurrence being looked at is (the page's name, and whether in the slide or the notes) */
   where: string | null;
   onClose: () => void;
+  placeholder?: string;
+  label?: string;
+  /** what the bar says while the text of the PDF is being read */
+  readingText?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -121,7 +128,7 @@ export function FindBar({
     input.current?.select();
   }, [find.focusNonce]);
   const { query, hits, at, reading } = find;
-  const status = !foldQuery(query) ? "" : hits.length ? `${at + 1} / ${hits.length}` : reading ? "Leggo le slide…" : "Nessun risultato";
+  const status = !foldQuery(query) ? "" : hits.length ? `${at + 1} / ${hits.length}` : reading ? readingText : "Nessun risultato";
   return (
     <div className="les-find" role="search" data-testid="find-bar">
       <Icon name="search" />
@@ -130,8 +137,8 @@ export function FindBar({
         type="search"
         className="les-find-input"
         value={query}
-        placeholder="Cerca nelle slide e negli appunti"
-        aria-label="Cerca nella lezione"
+        placeholder={placeholder}
+        aria-label={label}
         data-testid="find-input"
         enterKeyHint="search"
         onChange={(e) => find.setQuery(e.target.value)}

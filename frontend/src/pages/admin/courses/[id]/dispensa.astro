@@ -1,0 +1,11 @@
+---
+import Workspace from "../../../../layouts/Workspace.astro";
+import DispensaViewer from "../../../../components/DispensaViewer";
+import { backendGet } from "../../../../lib/server";
+const courseId = Number(Astro.params.id);
+const r = await backendGet<{ name: string }>(Astro, `/api/courses/${courseId}`);
+if (!r.data) return Astro.rewrite("/404");
+---
+<Workspace title={`Dispensa · ${r.data.name}`}>
+  <DispensaViewer client:only="react" courseId={courseId} />
+</Workspace>

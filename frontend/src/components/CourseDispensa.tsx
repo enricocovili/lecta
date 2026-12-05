@@ -26,7 +26,7 @@ export default function CourseDispensa({ courseId }: { courseId: number }) {
               <Icon name="book" />
             </span>
             <div className="grow">
-              <a className="pg-row-title" href={dispensaPdf(courseId, d)} target="_blank" rel="noreferrer">
+              <a className="pg-row-title" href={`/admin/courses/${courseId}/dispensa`}>
                 {d.source === "release" ? d.title : d.file}
               </a>
               <div className="pg-row-sub">
@@ -39,7 +39,7 @@ export default function CourseDispensa({ courseId }: { courseId: number }) {
                   .join(" · ")}
               </div>
             </div>
-            <a className="btn ghost sm" href={dispensaPdf(courseId, d)} target="_blank" rel="noreferrer" data-testid="dispensa-open">
+            <a className="btn ghost sm" href={`/admin/courses/${courseId}/dispensa`} data-testid="dispensa-open">
               <Icon name="eye" /> Apri
             </a>
             <a className="btn ghost sm" href={dispensaPdf(courseId, d, true)} data-testid="dispensa-download">

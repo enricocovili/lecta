@@ -89,9 +89,14 @@ default), e.g. `FORGEJO__webhook__ALLOWED_HOST_LIST: lecta-frontend`.
 ## La dispensa
 
 A course's dispensa is the PDF compiled from the LaTeX in `dispensa/` of its repository. The course page shows it
-above the lessons (title, release or commit, date, size; «Apri», «Scarica», the link to Forgejo), to whoever reads the
-course; nothing when the course has no repository or the repository no PDF. Lecta shows the one it finds now, asking
-Forgejo each time (`GET /api/courses/{id}/dispensa`, for whoever reads the course; `null` without one):
+above the lessons, to whoever reads the course: title, release or commit, date and size, with «Apri», «Scarica» and the
+link to Forgejo; nothing when the course has no repository or the repository no PDF. «Apri» reads it in Lecta
+(`/admin/courses/{id}/dispensa`): its pages drawn by pdf.js like a lesson's slides, read-only, with the lesson's search
+(Ctrl+F) over their text, a page number to jump to, zoom, and back at the page last read on that device (kept in the
+browser; a zoom or a turned phone keeps the page being read).
+
+Lecta shows the dispensa it finds now, asking Forgejo each time (`GET /api/courses/{id}/dispensa`, for whoever reads the
+course; `null` without one):
 
 1. the first `.pdf` file, by name, of the repository's **latest release** (Forgejo's `releases/latest`: drafts and
    pre-releases don't count, so a pre-release is a way to try a build without showing it);
