@@ -83,6 +83,9 @@ EDITOR = """
 """
 
 ADMIN = """
+    GET    /api/forgejo
+    PUT    /api/forgejo
+    POST   /api/forgejo/test
     GET    /api/diag/sse
     POST   /api/diag/upload
     GET    /api/settings

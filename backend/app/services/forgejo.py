@@ -1,0 +1,150 @@
+"""Forgejo: the git server the courses' notes go to (one repository per course, docs/REPOSITORY.md).
+
+The connection is set from Settings → Repository Git: the address the backend reaches Forgejo at, the address people open
+(for the links), who new repositories belong to, and an access token of the account Lecta writes with. The token is stored
+encrypted (appsecrets) and never sent back to the browser. Not an AI provider: these calls don't go through the egress gate.
+"""
+
+from __future__ import annotations
+
+import secrets
+from typing import Any
+from urllib.parse import quote, urlsplit
+
+import httpx
+from pydantic import BaseModel
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import appsecrets
+from ..models import Setting
+
+KEY = "forgejo"  # the settings row; not one of services/settings.SECTIONS, so the generic settings API never shows the token
+TIMEOUT = 120.0
+
+
+class ForgejoConfig(BaseModel):
+    url: str = ""  # how the backend reaches Forgejo, e.g. http://forgejo:3000
+    public_url: str = ""  # what people open, e.g. https://git.example.com ("" = url)
+    owner: str = ""  # user or organisation new repositories go under ("" = the token's account)
+    token_enc: str | None = None
+    hook_secret: str = ""  # signs the webhooks Forgejo sends (made on the first save)
+
+    @property
+    def ready(self) -> bool:
+        return bool(self.url and self.token_enc)
+
+    def link(self, path: str = "") -> str:
+        base = (self.public_url or self.url).rstrip("/")
+        return f"{base}/{path.lstrip('/')}" if path else base
+
+
+class ForgejoError(RuntimeError):
+    """Forgejo answered with an error, or couldn't be reached (`status` 0)."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+def clean_url(value: str) -> str:
+    """An http(s) address without trailing slash, query or credentials; ValueError otherwise."""
+    value = value.strip().rstrip("/")
+    if not value:
+        return ""
+    parts = urlsplit(value)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password or parts.query or parts.fragment:
+        raise ValueError("indirizzo non valido: serve http(s)://host[:porta]")
+    return value
+
+
+async def get_config(db: AsyncSession) -> ForgejoConfig:
+    row = await db.get(Setting, KEY)
+    return ForgejoConfig.model_validate(row.value if row and isinstance(row.value, dict) else {})
+
+
+async def save_config(db: AsyncSession, *, url: str, public_url: str, owner: str, token: str | None) -> ForgejoConfig:
+    """`token`: None keeps the stored one, "" removes it."""
+    cfg = await get_config(db)
+    cfg.url, cfg.public_url, cfg.owner = clean_url(url), clean_url(public_url), owner.strip()
+    if token is not None:
+        cfg.token_enc = appsecrets.encrypt(token.strip()) if token.strip() else None
+    if not cfg.hook_secret:
+        cfg.hook_secret = secrets.token_urlsafe(32)
+    stmt = insert(Setting).values(key=KEY, value=cfg.model_dump(mode="json"))
+    await db.execute(stmt.on_conflict_do_update(index_elements=[Setting.key], set_={"value": stmt.excluded.value}))
+    await db.commit()
+    return cfg
+
+
+def public_view(cfg: ForgejoConfig) -> dict[str, Any]:
+    return {"url": cfg.url, "public_url": cfg.public_url, "owner": cfg.owner, "has_token": bool(cfg.token_enc)}
+
+
+# --------------------------------------------------------------------------- the client
+
+# Tests put an httpx.MockTransport here.
+transport: httpx.AsyncBaseTransport | None = None
+
+
+def _path(*segments: str) -> str:
+    return "/".join(quote(s, safe="") for s in segments)
+
+
+def repo_path(full_name: str) -> str:
+    owner, _, name = full_name.partition("/")
+    return _path(owner, name)
+
+
+def file_path(path: str) -> str:
+    return "/".join(quote(s, safe="") for s in path.split("/"))
+
+
+class Client:
+    def __init__(self, cfg: ForgejoConfig):
+        if not cfg.ready:
+            raise ForgejoError(0, "Forgejo non è configurato (Impostazioni → Repository Git)")
+        self.cfg = cfg
+        self.base = cfg.url.rstrip("/") + "/api/v1"
+        self.token = appsecrets.decrypt(cfg.token_enc) or ""
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            timeout=TIMEOUT, trust_env=False, follow_redirects=False, transport=transport,
+            headers={"Authorization": f"token {self.token}", "Accept": "application/json"},
+        )
+
+    async def request(self, method: str, path: str, *, json: Any = None, params: dict[str, Any] | None = None, missing_ok: bool = False) -> Any:
+        """The JSON answer; None for 404 when `missing_ok` (and for an empty answer)."""
+        try:
+            async with self._client() as c:
+                r = await c.request(method, self.base + path, json=json, params=params)
+        except httpx.HTTPError as e:
+            raise ForgejoError(0, f"Forgejo non raggiungibile: {e.__class__.__name__}") from e
+        if r.status_code == 404 and missing_ok:
+            return None
+        if r.status_code >= 400:
+            try:
+                msg = r.json().get("message") or r.text
+            except ValueError:
+                msg = r.text
+            raise ForgejoError(r.status_code, f"Forgejo ha risposto {r.status_code}: {str(msg)[:300]}")
+        return r.json() if r.content else None
+
+    async def raw(self, path: str) -> bytes:
+        try:
+            async with self._client() as c:
+                r = await c.get(self.base + path)
+        except httpx.HTTPError as e:
+            raise ForgejoError(0, f"Forgejo non raggiungibile: {e.__class__.__name__}") from e
+        if r.status_code >= 400:
+            raise ForgejoError(r.status_code, f"Forgejo ha risposto {r.status_code}")
+        return r.content
+
+    # ---- account and repositories
+
+    async def me(self) -> dict[str, Any]:
+        return await self.request("GET", "/user")
+
+    async def version(self) -> str:
+        return (await self.request("GET", "/version") or {}).get("version", "")

@@ -7,6 +7,7 @@ import { UploadSettings } from "./settings/UploadSettings";
 import ModelsSettings from "./settings/ModelsSettings";
 import PromptsSettings from "./settings/PromptsSettings";
 import ProvidersSettings from "./settings/ProvidersSettings";
+import RepoSettings from "./settings/RepoSettings";
 import SiteSettings from "./settings/SiteSettings";
 import UsersSettings from "./settings/UsersSettings";
 import { isAdmin, type Role } from "../lib/roles";
@@ -22,6 +23,7 @@ const SECTIONS = [
   { key: "prompts", label: "Prompt", icon: "message", sub: "Le istruzioni di sistema, modificabili e con cronologia delle versioni.", admin: true },
   { key: "ai", label: "AI e costi", icon: "coins", sub: "Limiti delle richieste, costi e registro delle chiamate.", admin: true },
   { key: "uploads", label: "File", icon: "upload", sub: "Limiti delle slide caricate nelle lezioni.", admin: true },
+  { key: "repo", label: "Repository Git", icon: "code", sub: "Il server Forgejo dove le lezioni inviano appunti e slide.", admin: true },
   { key: "backup", label: "Backup", icon: "archive", sub: "Backup completo e ripristino.", admin: true },
 ] as const;
 type Section = (typeof SECTIONS)[number]["key"];
@@ -78,6 +80,7 @@ export default function SettingsPage({ role, hasPassword }: { role?: Role; hasPa
           {tab === "prompts" && <PromptsSettings />}
           {tab === "ai" && <AiSettings />}
           {tab === "uploads" && <UploadSettings />}
+          {tab === "repo" && <RepoSettings />}
           {tab === "backup" && <BackupSettings />}
         </div>
       </div>
