@@ -60,3 +60,21 @@ def test_marks_and_the_last_open_page_go_to_the_course_owner(scratch_db):  # noq
     assert [r["unclear"] for r in run(dsn, "SELECT unclear FROM lesson_pages ORDER BY position")] == [False, True]
     assert run(dsn, "SELECT last_page_id FROM lessons")[0]["last_page_id"] == pages[0]
     upgrade_to("head")
+
+
+def test_the_readers_notes_go_and_their_table_comes_back_empty(scratch_db):  # noqa: F811
+    dsn, upgrade_to = scratch_db
+    tables = "SELECT count(*) AS n FROM information_schema.tables WHERE table_name = 'draft_notes'"
+    upgrade_to("0034")
+    (user,) = run(dsn, "INSERT INTO users (username, role) VALUES ('me', 'editor') RETURNING id")
+    (course,) = run(dsn, "INSERT INTO courses (name, slug, owner_id) VALUES ('Segnali', 'segnali', $1) RETURNING id", user["id"])
+    (ch,) = run(dsn, "INSERT INTO chapters (course_id, position, slug, title, path) VALUES ($1, 1, 'uno', 'Uno', 'chapters/01-uno.tex') RETURNING id",
+                course["id"])
+    run(dsn, "INSERT INTO draft_notes (course_id, chapter_id, author_id, kind, src, start, \"end\", body) VALUES ($1, $2, $3, 'comment', 'x', 1, 1, 'ok')",
+        course["id"], ch["id"], user["id"])
+    upgrade_to("0035")
+    assert run(dsn, tables)[0]["n"] == 0
+    command.downgrade(AlembicConfig(ALEMBIC_INI), "0034")
+    assert run(dsn, "SELECT count(*) AS n FROM draft_notes")[0]["n"] == 0
+    upgrade_to("head")
+    assert run(dsn, tables)[0]["n"] == 0

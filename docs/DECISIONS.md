@@ -944,3 +944,9 @@ with an assistant that can touch everything. API contract in `docs/AI-WORKSPACE.
      back links (brand, «Materie» in the reader, the 404 page) use while signed in (`publicHome` in `lib/links.ts`).
      *Alternatives:* redirecting without an escape hatch (a signed-in user could never preview what visitors see, and
      «Materie» in the reader would bounce them to the dashboard); deciding from the `Referer` (not sent everywhere).
+142. **Lecta is cut down to lessons and labs; the readers' notes go first.** The study text did not work as hoped, so
+     everything about it is removed, one feature per commit, leaving the lessons (slides, notes, ink, the slide
+     assistant) and their labs. The first to go are the readers' notes on a published course (128–130): `api/notes.py`,
+     `draft_notes` (dropped by migration 0035; its downgrade makes the empty table again), `workspace/DraftNotes.tsx` and
+     the open-notes counts of the course lists. *Alternatives:* keeping the study text and only removing «Integra
+     appunti» (the text would have no way in but the assistant, and its whole stack would stay to maintain).

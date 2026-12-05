@@ -30,15 +30,6 @@ the top left goes back to the course page.
   anything there, blank lines make new paragraphs, empty removes the block. Ctrl+Enter (or *Salva*) writes it into the
   chapter and shows it typeset; Esc leaves it as it was. If the assistant changed that block meanwhile, the write is
   refused.
-* **Readers' notes**: someone who reads a published course they can't change (a viewer, another editor) clicks a block
-  of the draft for «Commenta» or «Suggerisci modifica» (the block's LaTeX in the same box as writing by hand, and why).
-  Their notes show up as a marker on the block, with their state; they change or delete them while open. A note whose
-  block's text changed is listed at the end of the chapter, «testo cambiato».
-* **Notes on your text**: whoever writes the course (and admins) sees the readers' open notes on the draft: a marker
-  with the count on the block, who wrote each note, a suggestion as the block's text with what goes struck out and what
-  comes underlined. «Accetta» puts the suggestion in the text, «Rifiuta» drops it, «Risolvi» closes a comment. «N note
-  aperte» at the top of a chapter lists them all, those on text changed since included (rejected or resolved, not
-  accepted). The home page (the subjects) says how many notes wait on each course.
 * There is no revision history: edits and imports write straight into the files; the only safety net is **Annulla** on
   the assistant's last answers.
 

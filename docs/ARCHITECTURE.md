@@ -66,14 +66,6 @@ reasoning behind every change since.
   Labs (`/api/lessons/{id}/lab` and its address by number) carry `can_write` as well: a viewer reads the files, their
   comments and the notes, with no upload, rename, delete, editing, comments, assistant or lab to create, and sends
   nothing but reads.
-  **Draft notes** (`api/notes.py`, `draft_notes`) are the one thing a reader writes on someone else's course: any
-  signed-in user but the owner comments on or suggests a change to a block of a *published* course; the author sees
-  and changes their notes while open, the owner and admins see them all and accept (the block write of the draft),
-  reject or resolve them. Notes are found again by their block's text after edits, or flagged «testo cambiato».
-  In the read-only draft a click on a block offers «Commenta» / «Suggerisci modifica», and a marker on a block opens
-  the reader's own notes on it (`workspace/DraftNotes.tsx`); in the writer's draft the markers and a list per chapter
-  hold the readers' open notes, to accept, reject or resolve. `/api/courses` and `/api/dashboard` count the open notes
-  (`open_notes`) only on the courses the user may change.
 * **Sessions**: accounts live in `users`, each with a role (`viewer`, `editor`, `admin`) and possibly disabled (a
   disabled user's sessions stop working); argon2id password (missing only for users invited before invites asked for one; they set it from Account), httpOnly SameSite=Lax cookie (Secure over HTTPS), CSRF token required for unsafe
   methods, login rate limiting, optional TOTP. **Passkeys** (WebAuthn, Settings → Account): add one with the

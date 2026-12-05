@@ -148,8 +148,6 @@ async def test_every_change_to_a_published_course_is_403_to_another_editor(app, 
             assert res.status_code == 404, f"{method} {url} -> {res.status_code} {res.text[:200]}"
         elif method == "GET":
             assert res.status_code != 403, f"{method} {url} -> 403"
-        elif r.path.endswith("/notes"):  # any reader writes notes on a published course (here: a body is missing)
-            assert res.status_code == 422, f"{method} {url} -> {res.status_code} {res.text[:200]}"
         else:
             assert res.status_code == 403, f"{method} {url} -> {res.status_code} {res.text[:200]}"
 

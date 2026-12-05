@@ -5,7 +5,7 @@ import { courseText } from "../lib/links";
 import { canCreate, isAdmin, otherOwner, type Role } from "../lib/roles";
 import { Icon } from "./icons";
 import { NewLessonButton } from "./lessons/NewLesson";
-import { COURSE_TONE, CoursePill, courseStateText, fmtUpdated, OpenNotes, openNotesText, PublishedFlag, useCourseStates, type CourseState } from "./pagekit";
+import { COURSE_TONE, CoursePill, courseStateText, fmtUpdated, PublishedFlag, useCourseStates, type CourseState } from "./pagekit";
 import type { Course } from "./types";
 import { Confirm, Dot, Empty, ErrorBox, Loading, Modal, Seg, Switch, toast, toastError, useApi, useLocalStorage, usePoll } from "./ui";
 
@@ -210,7 +210,6 @@ function CourseCard({ c, st, owner, admin, onChanged }: { c: Course; st: CourseS
           metaLine(c, st)
         )}
       </div>
-      <OpenNotes course={c} />
       <ContinueLink c={c} />
       {c.tags.length > 0 && (
         <div className="row pg-course-tags">
@@ -333,7 +332,6 @@ export default function CoursesBrowser({ role, userId }: { role?: Role; userId?:
                         {metaLine(c, st)}
                       </div>
                     </div>
-                    {!!c.open_notes && <span className="pill sm warn">{openNotesText(c.open_notes)}</span>}
                     <span className="pg-row-flag hide-mobile">
                       <PublishedFlag published={c.published} />
                     </span>
