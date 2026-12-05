@@ -7,6 +7,7 @@ encrypted (appsecrets) and never sent back to the browser. Not an AI provider: t
 
 from __future__ import annotations
 
+import base64
 import secrets
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -148,3 +149,44 @@ class Client:
 
     async def version(self) -> str:
         return (await self.request("GET", "/version") or {}).get("version", "")
+
+    async def get_repo(self, full_name: str) -> dict[str, Any] | None:
+        return await self.request("GET", f"/repos/{repo_path(full_name)}", missing_ok=True)
+
+    async def create_repo(self, name: str, description: str) -> dict[str, Any]:
+        """A new private repository under the configured owner (an organisation), or under the token's account."""
+        body = {"name": name, "description": description[:255], "private": True, "auto_init": False, "default_branch": "main"}
+        me = await self.me()
+        owner = self.cfg.owner.strip()
+        if owner and owner != me.get("login"):
+            return await self.request("POST", f"/orgs/{_path(owner)}/repos", json=body)
+        return await self.request("POST", "/user/repos", json=body)
+
+    # ---- files
+
+    async def contents(self, full_name: str, path: str, ref: str | None = None) -> Any:
+        """A file ({name, path, sha, size, type…}) or a folder (a list of them); None when missing."""
+        p = f"/repos/{repo_path(full_name)}/contents/{file_path(path)}" if path else f"/repos/{repo_path(full_name)}/contents"
+        return await self.request("GET", p, params={"ref": ref} if ref else None, missing_ok=True)
+
+    async def media(self, full_name: str, path: str, ref: str | None = None) -> bytes:
+        """A file's bytes, the real ones for a file kept in LFS."""
+        q = f"?ref={quote(ref, safe='')}" if ref else ""
+        return await self.raw(f"/repos/{repo_path(full_name)}/media/{file_path(path)}{q}")
+
+    async def change_files(self, full_name: str, *, branch: str, message: str, files: list[dict[str, Any]], author: dict[str, str] | None = None, new_branch: bool = False) -> dict[str, Any]:
+        """One commit with every change: files = [{operation: create|update|delete, path, content (bytes), sha (update/delete)}]."""
+        out = []
+        for f in files:
+            item = {"operation": f["operation"], "path": f["path"]}
+            if "content" in f:
+                item["content"] = base64.b64encode(f["content"]).decode()
+            if f.get("sha"):
+                item["sha"] = f["sha"]
+            out.append(item)
+        body: dict[str, Any] = {"message": message, "files": out, "branch": branch}
+        if new_branch:  # the first commit of an empty repository makes its branch
+            body["new_branch"] = branch
+        if author:
+            body["author"] = author
+        return await self.request("POST", f"/repos/{repo_path(full_name)}/contents", json=body)

@@ -28,6 +28,7 @@ VIEWER = """
     GET    /api/courses
     GET    /api/courses/{course_id}
     GET    /api/tree
+    GET    /api/courses/{course_id}/repo
     GET    /api/dashboard
     GET    /api/chat/sessions
     GET    /api/chat/sessions/{sid}
@@ -52,6 +53,9 @@ VIEWER = """
 """
 
 EDITOR = """
+    PUT    /api/courses/{course_id}/repo
+    POST   /api/courses/{course_id}/repo
+    DELETE /api/courses/{course_id}/repo
     POST   /api/courses
     PATCH  /api/courses/{course_id}
     POST   /api/courses/{course_id}/delete

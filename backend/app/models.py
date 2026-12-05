@@ -129,6 +129,7 @@ class Course(Base):
     language: Mapped[str] = mapped_column(String(16), default="it", server_default="it")
     tags: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
     description: Mapped[str | None] = mapped_column(Text)
+    repo: Mapped[str | None] = mapped_column(String(200))  # "owner/name" on Forgejo (docs/REPOSITORY.md)
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
 

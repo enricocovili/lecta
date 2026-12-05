@@ -1,6 +1,6 @@
-// Course settings (name, address, language, delete), opened from the course page.
-import { useState } from "react";
-import { patch, post } from "../lib/api";
+// Course settings (name, address, language, repository, delete), opened from the course page.
+import { useEffect, useState } from "react";
+import { del, get, patch, post, put } from "../lib/api";
 import { LANGUAGES } from "./CoursesBrowser";
 import { Icon } from "./icons";
 import type { Course } from "./types";
@@ -86,6 +86,8 @@ export default function CourseSettings({ course, onSaved }: { course: Course; on
         </button>
       </div>
 
+      <CourseRepo course={course} />
+
       <div className="section-label">Zona pericolosa</div>
       <div className="card pg-pad pg-danger-zone">
         <div className="grow">
@@ -118,5 +120,95 @@ export default function CourseSettings({ course, onSaved }: { course: Course; on
         />
       )}
     </div>
+  );
+}
+
+interface RepoState {
+  configured: boolean;
+  repo: string | null;
+  url: string | null;
+}
+
+// The course's repository on Forgejo (docs/REPOSITORY.md): made here, or an existing one linked.
+function CourseRepo({ course }: { course: Course }) {
+  const [state, setState] = useState<RepoState | null>(null);
+  const [name, setName] = useState(course.slug);
+  const [existing, setExisting] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
+  useEffect(() => {
+    get<RepoState>(`/api/courses/${course.id}/repo`).then(setState).catch(toastError);
+  }, [course.id]);
+  if (!state) return null;
+
+  const run = async (f: () => Promise<RepoState>, done: string) => {
+    setBusy(true);
+    try {
+      setState(await f());
+      toast(done);
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="section-label">Repository Git</div>
+      <div className="card pg-pad stack" data-testid="course-repo">
+        {!state.configured ? (
+          <div className="muted">Forgejo non è collegato: un admin lo imposta in Impostazioni → Repository Git.</div>
+        ) : state.repo ? (
+          <div className="row">
+            <div className="grow">
+              <div className="pg-row-title">
+                <a href={state.url ?? "#"} target="_blank" rel="noreferrer" className="mono">
+                  {state.repo}
+                </a>
+              </div>
+              <div className="pg-row-sub">«Invia al repo» in una lezione vi scrive appunti e slide; le lezioni aggiunte lì da altri si importano dalla pagina della materia.</div>
+            </div>
+            <button className="btn" onClick={() => setConfirmUnlink(true)} disabled={busy}>
+              <Icon name="x" />
+              Scollega
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="pg-row-sub">Un repository privato su Forgejo dove inviare appunti e slide delle lezioni, da condividere con i compagni.</div>
+            <div className="row">
+              <label className="field grow">
+                Nuovo repository
+                <input type="text" className="mono" value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <button className="btn primary" disabled={busy || !name.trim()} onClick={() => run(() => post<RepoState>(`/api/courses/${course.id}/repo`, { name }), "Repository creato")}>
+                <Icon name="plus" />
+                Crea
+              </button>
+            </div>
+            <div className="row">
+              <label className="field grow">
+                Oppure collega uno esistente <span className="hint">proprietario/nome</span>
+                <input type="text" className="mono" value={existing} onChange={(e) => setExisting(e.target.value)} placeholder="mario/segnali" />
+              </label>
+              <button className="btn" disabled={busy || !existing.includes("/")} onClick={() => run(() => put<RepoState>(`/api/courses/${course.id}/repo`, { repo: existing }), "Repository collegato")}>
+                <Icon name="link" />
+                Collega
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+      {confirmUnlink && (
+        <Confirm
+          title="Scollega il repository"
+          message="Lecta smette di inviare e importare lezioni. Il repository resta su Forgejo con tutto quello che contiene."
+          confirmLabel="Scollega"
+          onConfirm={() => run(() => del<RepoState>(`/api/courses/${course.id}/repo`), "Repository scollegato")}
+          onClose={() => setConfirmUnlink(false)}
+        />
+      )}
+    </>
   );
 }
