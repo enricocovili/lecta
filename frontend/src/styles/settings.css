@@ -525,39 +525,18 @@
   flex-direction: column;
 }
 
-/* index: stats */
-.set-stats,
+/* stats */
 .aud-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.85rem;
 }
-.set-stats .card,
 .aud-stats .card {
   padding: 1rem 1.15rem;
   margin: 0;
 }
-.set-stats .stat .value,
 .aud-stats .stat .value {
   font-size: 1.9rem;
-}
-.set-stat-of {
-  font-size: 1.1rem;
-  color: var(--fg-muted);
-}
-.set-bench {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  align-items: baseline;
-  font-size: 0.9rem;
-}
-.set-bench-k {
-  font-size: 0.74rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--fg-faint);
 }
 
 /* account */
@@ -785,12 +764,10 @@
   .set-actions.inline > .btn {
     flex: 0 0 auto;
   }
-  .set-stats,
   .aud-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
   }
-  .set-stats .stat .value,
   .aud-stats .stat .value {
     font-size: 1.55rem;
   }

@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import SessionLocal
 from ..egress.schemas import ToolSpec
 from ..models import Chapter, Course, ProjectFile
-from ..services import blobs, compile as compile_svc, latex, projects, retrieval, templates, texlog
+from ..services import blobs, compile as compile_svc, latex, projects, templates, texlog
 from ..services.projects import ProjectError
 from .tooling import MAX_READ_LINES, MAX_RESULT_CHARS, ToolError, ToolResult
 from .tooling import clip as _clip
@@ -45,7 +45,7 @@ class ToolContext:
 
 # --------------------------------------------------------------------------- specs
 
-READ_TOOLS = ("course_overview", "list_files", "read_file", "grep", "find_related", "view_image", "check_build")
+READ_TOOLS = ("course_overview", "list_files", "read_file", "grep", "view_image", "check_build")
 WRITE_TOOLS = ("write_file", "edit_file", "delete_file", "rename_file", "create_chapter", "delete_chapter",
                "move_chapter", "rename_chapter")
 
@@ -63,8 +63,6 @@ SPECS: dict[str, ToolSpec] = {s.name: s for s in [
              parameters=_obj({"path": _S, "start_line": _I, "end_line": _I, "line_numbers": _B}, ["path"])),
     ToolSpec(name="grep", description="Search the text files of the course for a substring (case-insensitive) or a regular expression. Returns path:line: text.",
              parameters=_obj({"pattern": _S, "regex": _B, "path_prefix": _S, "max_results": _I}, ["pattern"])),
-    ToolSpec(name="find_related", description="Find the chapters of this course most related to a topic (full-text + semantic ranking). Use it to decide where something belongs.",
-             parameters=_obj({"query": _S}, ["query"])),
     ToolSpec(name="view_image", description="Look at an image of the course (images/…png|jpg) — you receive the image.",
              parameters=_obj({"path": _S}, ["path"])),
     ToolSpec(name="check_build", description="Compile the LaTeX (one chapter or everything) and report errors and warnings with file and line. Slow (seconds): use it after structural or risky changes, not after every edit.",
@@ -101,7 +99,6 @@ def label_for(name: str, args: dict[str, Any]) -> str:
         "list_files": "Guarda i file" + (f" in {args['prefix']}" if args.get("prefix") else ""),
         "read_file": f"Legge {path}" + (f" (righe {args['start_line']}–{args.get('end_line') or '…'})" if args.get("start_line") else ""),
         "grep": f"Cerca «{q}»",
-        "find_related": f"Cerca i capitoli collegati a «{q}»",
         "view_image": f"Guarda {path}",
         "check_build": "Compila per controllare gli errori",
         "edit_file": f"Modifica {path}",
@@ -294,14 +291,6 @@ async def grep(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
                 break
     text = "\n".join(hits) if hits else "nessuna corrispondenza"
     return ToolResult(fence(ctx, text, "risultati della ricerca"), summary=f"{len(hits)} risultati")
-
-
-async def find_related(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
-    q = _str(args, "query")
-    async with SessionLocal() as db:
-        ranked, mode = await retrieval.candidates(db, q, course_ids=[ctx.course_id], top_k=6)
-    lines = [f"[id {r['chapter_id']}] «{r['chapter_title']}» — punteggio {r['score']}" for r in ranked if r.get("chapter_id")]
-    return ToolResult("\n".join(lines) or "nessun capitolo collegato", summary=f"{len(lines)} capitoli ({mode})")
 
 
 def _png_blob(png: bytes) -> tuple[str, int, int]:
@@ -511,7 +500,7 @@ async def rename_chapter(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
 
 
 HANDLERS = {
-    "course_overview": course_overview, "list_files": list_files, "read_file": read_file, "grep": grep, "find_related": find_related,
+    "course_overview": course_overview, "list_files": list_files, "read_file": read_file, "grep": grep,
     "view_image": view_image, "check_build": check_build, "edit_file": edit_file, "write_file": write_file,
     "delete_file": delete_file, "rename_file": rename_file, "create_chapter": create_chapter, "delete_chapter": delete_chapter, "move_chapter": move_chapter,
     "rename_chapter": rename_chapter,

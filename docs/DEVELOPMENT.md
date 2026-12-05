@@ -19,12 +19,12 @@ docker-compose.yml     the stack (no ports, webnet external)
 backend/               FastAPI app + worker (same image)
   app/api/             routers            app/egress/   AI gateway + provider adapters (tool calling)
   app/pipeline/        publishing, the assistants (turns, tooling; agent, agent_tools; lesson_agent, lab_agent), indexing
-  app/services/        projects, compile client, blocks + draft (typeset draft), source_export, retrieval, embeddings, settings…
+  app/services/        projects, compile client, blocks + draft (typeset draft), source_export, settings…
   app/security/        auth, CSRF, ASGI guard       alembic/   migrations
   tests/               pytest suite (+ synthetic fixtures)
 latex/                 compile service (TeX Live, stdlib Python, unix socket)
 frontend/              Astro + React islands, server.mjs (proxy)
-db/                    Postgres + pgvector image (password generated on first boot)
+db/                    Postgres + pgvector image (password generated on first boot; the vector extension is no longer used)
 e2e/                   Playwright browser tests
 scripts/               test.sh, smoke.sh, e2e.sh, backup.sh, restore.sh, board.sh (the planning board), icons.sh
 .github/               issue forms (bug, enhancement, idea), workflow that places new issues on the board

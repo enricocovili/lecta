@@ -19,8 +19,6 @@ export interface JobStage {
 
 const KIND_LABEL: Record<string, string> = {
   publish: "Pubblicazione",
-  "index.rebuild": "Indicizzazione",
-  "embeddings.benchmark": "Benchmark embeddings",
   "demo.sleep": "Job di prova",
 };
 
@@ -34,7 +32,6 @@ type Rule = [RegExp, (m: RegExpMatchArray) => string];
 const RULES: Rule[] = [
   [/^clean build \(review markers stripped\)$/i, () => "Compilazione pulita (segni di revisione rimossi)"],
   [/^splitting chapters$/i, () => "Divisione dei capitoli"],
-  [/^(\d+) chunks embedded, (\d+) chapters left$/i, (m) => `${m[1]} frammenti indicizzati, ${m[2]} capitoli rimanenti`],
   [/^step (\d+)\/(\d+)$/i, (m) => `Passo ${m[1]} di ${m[2]}`],
 ];
 
@@ -93,8 +90,6 @@ export function jobSteps(kind: string): string[] {
 export function translateJobTitle(title: string): string {
   const rules: Rule[] = [
     [/^Publish (“.*”)$/, (m) => `Pubblicazione di ${m[1]}`],
-    [/^Embedding benchmark$/, () => "Benchmark embeddings"],
-    [/^Rebuild the retrieval index$/, () => "Ricostruzione dell'indice di ricerca"],
   ];
   for (const [re, fn] of rules) {
     const m = title.match(re);

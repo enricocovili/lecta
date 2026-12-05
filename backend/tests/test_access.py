@@ -130,9 +130,6 @@ ADMIN = """
     POST   /api/settings/template/reset
     GET    /api/settings/{section}
     PUT    /api/settings/{section}
-    POST   /api/settings/embeddings/benchmark
-    GET    /api/index/status
-    POST   /api/index/rebuild
     GET    /api/providers/types
     GET    /api/providers
     POST   /api/providers

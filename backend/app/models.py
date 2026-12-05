@@ -475,41 +475,6 @@ class AuditLog(Base):
     user_id: Mapped[int | None] = mapped_column(Integer)
 
 
-# --------------------------------------------------------------------------- retrieval index
-
-from pgvector.sqlalchemy import Vector  # noqa: E402
-
-
-class IndexChunk(Base):
-    """~100-token windows of chapter text (LaTeX stripped), for hybrid retrieval."""
-
-    __tablename__ = "index_chunks"
-    __table_args__ = (Index("ix_index_chunks_tsv", "tsv", postgresql_using="gin"),)
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
-    chapter_id: Mapped[int] = mapped_column(ForeignKey("chapters.id", ondelete="CASCADE"), index=True)
-    heading: Mapped[str] = mapped_column(Text)
-    text: Mapped[str] = mapped_column(Text)
-    content_hash: Mapped[str] = mapped_column(String(64))
-    tsv: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
-    embedding: Mapped[Any] = mapped_column(Vector(384), nullable=True)
-    model: Mapped[str | None] = mapped_column(String(200))
-    updated_at: Mapped[datetime] = _now()
-
-
-class IndexState(Base):
-    """What was indexed for each chapter (to re-index only when the file changed)."""
-
-    __tablename__ = "index_state"
-
-    chapter_id: Mapped[int] = mapped_column(ForeignKey("chapters.id", ondelete="CASCADE"), primary_key=True)
-    blob: Mapped[str] = mapped_column(String(64))
-    model: Mapped[str | None] = mapped_column(String(200))
-    chunks: Mapped[int] = mapped_column(Integer, default=0)
-    indexed_at: Mapped[datetime] = _now()
-
-
 # --------------------------------------------------------------------------- review chat
 
 

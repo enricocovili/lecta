@@ -19,7 +19,7 @@ from ..models import Job, JobLog, JobStep
 log = logging.getLogger("lecta.worker")
 T = TypeVar("T")
 
-# CPU-bound work (PDF rendering, image preprocessing, pandoc, embeddings) is
+# CPU-bound work (PDF rendering, image preprocessing) is
 # capped at 2 concurrent tasks for the whole worker; provider calls are async I/O.
 CPU_SLOTS = 2
 _cpu_pool = ThreadPoolExecutor(max_workers=CPU_SLOTS, thread_name_prefix="cpu")

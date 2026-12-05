@@ -15,11 +15,11 @@ test("on a phone the navigation is the title and the account menu", async ({ pag
   con.assertClean([/status of 404/]);
 });
 
-test("embeddings settings render", async ({ page }) => {
+test("the file limits settings render, and the search index has no settings any more", async ({ page }) => {
   const con = watchConsole(page);
   await login(page);
-  await page.goto("/admin/settings#embeddings");
-  await expect(page.getByText("Embeddings locali (ricerca semantica)")).toBeVisible();
-  await expect(page.getByText(/Modalità di ricerca:/)).toBeVisible();
+  await page.goto("/admin/settings#uploads");
+  await expect(page.getByText("Limiti dei file")).toBeVisible();
+  await expect(page.getByText(/Indice ed embeddings/)).toHaveCount(0);
   con.assertClean([/status of 404/]);
 });

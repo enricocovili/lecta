@@ -23,7 +23,7 @@ async def test_course_states(admin, db):
         )
     )
     db.add(Job(kind="publish", title="Lezione 6", status="running", progress=0.5, course_id=busy["id"]))
-    db.add(Job(kind="index.rebuild", title="hidden", status="running", course_id=busy["id"]))
+    db.add(Job(kind="demo.sleep", title="hidden", status="running", course_id=busy["id"]))
     db.add(Job(kind="publish", title="Pubblicazione", status="succeeded", course_id=ok["id"]))
     await db.commit()
 

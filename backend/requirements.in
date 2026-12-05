@@ -11,6 +11,5 @@ cryptography
 httpx
 pymupdf
 pillow
-fastembed
 pgvector
 webauthn

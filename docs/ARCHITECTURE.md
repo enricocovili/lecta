@@ -19,7 +19,7 @@ reasoning behind every change since.
            │         │        │
   egress ◄─┘         │   ┌────┴─────────────┐
   (AI providers)     │   │      worker      │─► egress (AI providers)
-                     │   │ jobs, embeddings │
+                     │   │       jobs       │
                      │   └────────┬─────────┘
                      │ unix socket│ (latex-sock volume)
                      ▼            ▼
@@ -55,8 +55,8 @@ reasoning behind every change since.
   ones and change only their own; viewers read every course; admins read and change everything. A course the user
   can't read is 404, one they can't change 403. Lessons and labs are private to the owner (and admins,
   viewers) even when the course is published; a job belongs to whoever started it and to its course's owner;
-  a conversation with the assistant to its author (admins see all), and asking it needs the right to change the course. Search,
-  the home page and the assistant's retrieval only look in the courses the user may read. `tests/test_ownership.py` calls every route under a course as another
+  a conversation with the assistant to its author (admins see all), and asking it needs the right to change the course. Search
+  and the home page only look in the courses the user may read. `tests/test_ownership.py` calls every route under a course as another
   editor. The course JSON (`/api/courses`, `/api/tree`, the home page's courses) carries `owner` and `can_write`: the
   UI shows others' courses as «di <owner>» and, when `can_write` is false, the course page and its text read-only (no
   assistant, writing in place, structure, settings, compile or new lessons); publishing controls are only for admins.
@@ -103,5 +103,4 @@ and logs, and can be cancelled or retried. Steps are memoised, so a retry resume
 
 No local LLM/vision/OCR models; CPU-bound work in the worker is capped at 2 concurrent tasks and the worker runs niced;
 the compile service runs editor compiles before background ones and niced background builds, with at most 2 compiles
-at once; a lesson's pages are rendered only when the assistant looks at them; the embedding model is small, optional
-and capped at 2 ONNX threads.
+at once; a lesson's pages are rendered only when the assistant looks at them.

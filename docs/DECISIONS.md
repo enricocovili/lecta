@@ -963,3 +963,14 @@ with an assistant that can touch everything. API contract in `docs/AI-WORKSPACE.
      the markers around a lesson's section stay for the lessons already written into a chapter, until the study text
      itself goes. *Alternatives:* keeping the pipeline unused (a large, untested surface); keeping the source files as
      a reference library (nothing would add to it any more).
+144. **No retrieval index.** Its users are gone: placement (143) and the map (133); the course assistant only used it
+     for `find_related`, which `grep` and `course_overview` cover for one course. Removed: `pipeline/indexer.py` and
+     its loop in the worker, `services/embeddings.py`, `semantic.py`, `retrieval.py`, the `embeddings` settings and
+     their page, `/api/settings/embeddings/benchmark`, `/api/index/status` and `/api/index/rebuild`, the `index.rebuild`
+     and `embeddings.benchmark` jobs, and from the image the embedding model, `fastembed` (with onnxruntime, numpy,
+     tokenizers, huggingface-hub) and pandoc (only the import used it). Migration 0037 drops `index_chunks` and
+     `index_state` (derived data: nothing is lost) and the jobs of those kinds; the downgrade makes the empty tables
+     again. The `pgvector` package stays because migration 0005 imports it, and the database image keeps the extension.
+     The worker no longer keeps ~700 MB of model in memory. Full-text search over the files (`project_files.tsv`) is a
+     different thing and stays. *Alternatives:* keeping lexical retrieval only (the assistant's `grep` does the same
+     job within a course).

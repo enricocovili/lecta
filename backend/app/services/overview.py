@@ -16,7 +16,7 @@ from ..models import Build, Chapter, Course, Job, Lesson
 from . import jobs as jobs_svc
 
 # Internal/maintenance jobs that don't make a course's state.
-HIDDEN_KINDS = ("embeddings.benchmark", "index.rebuild", "demo.sleep")
+HIDDEN_KINDS = ("demo.sleep",)
 
 
 def _first_line(text: str | None, limit: int = 240) -> str | None:

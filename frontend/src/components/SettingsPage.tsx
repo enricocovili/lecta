@@ -3,7 +3,7 @@ import { Icon } from "./icons";
 import AccountSettings from "./settings/AccountSettings";
 import AiSettings from "./settings/AiSettings";
 import BackupSettings from "./settings/BackupSettings";
-import { EmbeddingsSettings, UploadSettings } from "./settings/IndexSettings";
+import { UploadSettings } from "./settings/UploadSettings";
 import LatexSettings from "./settings/LatexSettings";
 import ModelsSettings from "./settings/ModelsSettings";
 import PromptsSettings from "./settings/PromptsSettings";
@@ -23,7 +23,6 @@ const SECTIONS = [
   { key: "prompts", label: "Prompt", icon: "message", sub: "Le istruzioni di sistema, modificabili e con cronologia delle versioni.", admin: true },
   { key: "ai", label: "AI e costi", icon: "coins", sub: "Limiti delle richieste, costi e registro delle chiamate.", admin: true },
   { key: "latex", label: "LaTeX", icon: "code", sub: "Compilazione e preambolo condiviso.", admin: true },
-  { key: "embeddings", label: "Indice ed embeddings", icon: "database", sub: "Ricerca semantica locale e scelta del capitolo per il testo di una lezione.", admin: true },
   { key: "uploads", label: "File", icon: "upload", sub: "Limiti delle slide caricate nelle lezioni.", admin: true },
   { key: "backup", label: "Backup", icon: "archive", sub: "Esportazione e backup completo." },
 ] as const;
@@ -81,7 +80,6 @@ export default function SettingsPage({ role, hasPassword }: { role?: Role; hasPa
           {tab === "prompts" && <PromptsSettings />}
           {tab === "ai" && <AiSettings />}
           {tab === "latex" && <LatexSettings />}
-          {tab === "embeddings" && <EmbeddingsSettings />}
           {tab === "uploads" && <UploadSettings />}
           {tab === "backup" && <BackupSettings full={isAdmin(role)} />}
         </div>

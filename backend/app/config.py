@@ -31,7 +31,6 @@ class Config:
     latex_root: Path = Path(_env("LECTA_LATEX_ROOT", "/latex-work"))
     latex_work_dir: Path = Path(_env("LECTA_LATEX_WORK", "/latex-work"))
     latex_socket: str = _env("LECTA_LATEX_SOCKET", "/run/lecta/latex.sock")
-    model_dir: Path = Path(_env("LECTA_MODEL_DIR", "/opt/models"))
 
     # auto: Secure cookie when the request arrived over HTTPS (X-Forwarded-Proto).
     cookie_secure: str = _env("LECTA_COOKIE_SECURE", "auto")  # auto | always | never

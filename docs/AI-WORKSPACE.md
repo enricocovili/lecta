@@ -53,18 +53,6 @@ The assistant is an agent: it lists/reads/searches every file of the course, and
 renames and deletes files and chapters, edits `main.tex` and the preamble, and checks the build. Its changes are
 **applied immediately**; every turn can be **undone** with one click. There is no approval step.
 
-`find_related` finds the chapters that talk about a text with **hybrid retrieval** over chapter content:
-
-* lexical: PostgreSQL full-text search with each course's text-search configuration (italian / english / … / simple);
-* semantic: local embeddings with `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (quantised ONNX via
-  fastembed, CPU only, 384-d vectors in pgvector). Chapters are split into ~100-token windows (LaTeX stripped, each
-  prefixed with its chapter/section heading), and only chunks whose content hash changed are re-embedded. Indexing runs
-  in the worker at low priority with ONNX threads capped (default 2). The model is downloaded when the image is built
-  and stays resident in the worker.
-
-On first boot the worker runs a short **benchmark** (shown in Settings → Embeddings). If embeddings are off,
-unavailable or slower than the configured threshold, retrieval **falls back to lexical-only** automatically.
-
 Sessions (unchanged paths):
 * `GET  /api/chat/sessions?course_id=` → list.
 * `POST /api/chat/sessions` `{course_id, chapter_id?}` → session.

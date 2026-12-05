@@ -39,13 +39,6 @@ class UploadSettings(BaseModel):
     max_file_mb: int = Field(1024, ge=1, le=20480)
 
 
-class EmbeddingSettings(BaseModel):
-    model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # or "off"
-    threads: int = Field(2, ge=1, le=4)
-    min_chunks_per_s: float = Field(2.0, ge=0)
-    benchmark: dict[str, Any] | None = None  # written by the worker
-
-
 class RoleTarget(BaseModel):
     provider_id: int | None = None
     model: str | None = None
@@ -79,7 +72,6 @@ SECTIONS: dict[str, type[BaseModel]] = {
     "latex": LatexSettings,
     "template": TemplateSettings,
     "uploads": UploadSettings,
-    "embeddings": EmbeddingSettings,
     "roles": RoleSettings,
     "ai": AISettings,
 }

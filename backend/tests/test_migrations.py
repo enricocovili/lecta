@@ -104,3 +104,23 @@ def test_the_import_goes_and_its_tables_come_back_empty(scratch_db):  # noqa: F8
     upgrade_to("head")
     assert run(dsn, tables)[0]["n"] == 0
 
+
+
+def test_the_retrieval_index_goes_and_comes_back_empty(scratch_db):  # noqa: F811
+    dsn, upgrade_to = scratch_db
+    tables = "SELECT count(*) AS n FROM information_schema.tables WHERE table_name IN ('index_chunks', 'index_state')"
+    upgrade_to("0036")
+    (user,) = run(dsn, "INSERT INTO users (username, role) VALUES ('me', 'editor') RETURNING id")
+    (course,) = run(dsn, "INSERT INTO courses (name, slug, owner_id) VALUES ('Segnali', 'segnali', $1) RETURNING id", user["id"])
+    (ch,) = run(dsn, "INSERT INTO chapters (course_id, position, slug, title, path) VALUES ($1, 1, 'uno', 'Uno', 'chapters/01-uno.tex') RETURNING id",
+                course["id"])
+    run(dsn, "INSERT INTO index_chunks (course_id, chapter_id, heading, text, content_hash) VALUES ($1, $2, 'Uno', 'testo', 'h')", course["id"], ch["id"])
+    run(dsn, "INSERT INTO index_state (chapter_id, blob, chunks) VALUES ($1, 'b', 1)", ch["id"])
+    run(dsn, "INSERT INTO settings (key, value) VALUES ('embeddings', '{}') ON CONFLICT (key) DO NOTHING")
+    upgrade_to("0037")
+    assert run(dsn, tables)[0]["n"] == 0
+    assert not run(dsn, "SELECT 1 FROM settings WHERE key = 'embeddings'")
+    command.downgrade(AlembicConfig(ALEMBIC_INI), "0036")
+    assert run(dsn, tables)[0]["n"] == 2 and run(dsn, "SELECT count(*) AS n FROM index_chunks")[0]["n"] == 0
+    upgrade_to("head")
+    assert run(dsn, tables)[0]["n"] == 0

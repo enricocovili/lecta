@@ -48,8 +48,7 @@ deleting keep `main.tex` in step).
 The panel on the right of a course is an **agent with tools**. Per turn it decides what to look at and what to do:
 
 * **Reads everything in the course**: `course_overview`, `read_file` (any chapter, `main.tex`, `preamble.tex`,
-  figures), `grep`, `find_related` (hybrid retrieval, see [AI-WORKSPACE.md](AI-WORKSPACE.md#the-assistant-chat-sessions-with-tools))
-  and images (`view_image`).
+  figures), `grep` and images (`view_image`).
 * **Changes everything**: `edit_file` (exact search/replace), `write_file`, `create_chapter`, `rename_chapter`,
   `move_chapter`, `delete_chapter`, `delete_file`, `rename_file`, the preamble and `main.tex` (its chapter list stays
   managed); and verifies with `check_build` (real compile, errors with file and line, and the lines that run past the

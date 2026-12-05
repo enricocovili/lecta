@@ -61,9 +61,6 @@ class Worker:
     # ----------------------------------------------------------------- lifecycle
 
     async def run(self) -> None:
-        from ..services import semantic
-
-        semantic.ALLOW_LOAD = True  # the embedding model lives in the worker
         load_all()
         await self.recover_stale(all_running=True)
         await self._listen()
