@@ -151,7 +151,9 @@ gets a Docker daemon of its own (a `docker:dind` sidecar) so jobs never touch th
 network (`forgejo-actions`) with Forgejo and nothing else: classmates who can push to a repository can push a workflow.
 The dind daemon listens only on a unix socket shared with the runner, never on TCP: the jobs run in its network
 namespace (`container.network: host`, so they resolve `forgejo`) and must not reach its API. dind can't pull without
-internet: load the TeX image into it (`docker save … | docker exec -i <dind> docker load`). Register the runner for the
+internet: the TeX image is built on the host and copied into it (`docker save … | docker exec -i <dind> docker load`),
+by a script run nightly and after each rebuild that copies only an image whose content differs (compare the layers
+and run settings: the IDs differ between the host's store and dind's containerd store even for the same image). Register the runner for the
 courses' organisation only (`forgejo forgejo-cli actions register --scope appunti --labels tex …`), and in its
 `config.yml` set `labels: ["tex:docker://<the image>"]`, `envs: {FORGEJO_INTERNAL_URL: http://forgejo:3000}`,
 `cache.enabled: false`, `container.docker_host: "-"`.

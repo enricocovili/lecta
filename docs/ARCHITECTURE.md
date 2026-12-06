@@ -31,7 +31,8 @@ reasoning behind every change since.
 
 `internal` has no internet access. `egress` is used only by the backend to reach the AI providers you configure
 (all calls go through `backend/app/egress/gate.py`). `forgejo-git` (optional, internal) is shared with a Forgejo on the same host: the backend
-reaches it at `http://forgejo:3000` to send lessons and import new ones.
+reaches it at `http://forgejo:3000` to send lessons, import new ones and fetch each course's dispensa (the PDF its
+repository's releases carry, kept in `app-data` under `dispensa/`, one copy per course: [REPOSITORY.md](REPOSITORY.md)).
 
 ## Boundaries
 

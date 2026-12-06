@@ -1014,3 +1014,20 @@ with an assistant that can touch everything. API contract in `docs/AI-WORKSPACE.
      Migration 0040 drops `jobs`, `job_logs` and `job_steps` (counted in the log); `audit_log.job_id` stays for the
      calls already logged. The downgrade makes the empty tables again. *Alternatives:* keeping the queue for future
      background work (a service, a polling loop and four tables for nothing today; it can come back with its use).
+148. **A course's dispensa comes from its repository's latest release, compiled by Forgejo Actions, and Lecta proxies
+     it.** The dispensa is LaTeX in `dispensa/` of the course's repository; Lecta shows its PDF on the course page and
+     in a read-only viewer (docs/REPOSITORY.md, «La dispensa»). The PDF is the latest release's first `.pdf`, else the
+     first PDF in `dispensa/` (repositories without the workflow yet). A release, not a committed PDF: every compile
+     committed to `dispensa/` adds a blob to the LFS history, while a release file has a stable id to cache and a tag
+     to show, and drafts or pre-releases can try a build without showing it. Lecta downloads it with its own token
+     (the repositories are private and readers may have no Forgejo account) and keeps one copy per course in
+     `DATA_DIR/dispensa/`, named after the version: no table, no migration, the old copy goes when a new one comes;
+     `?v=<id>` serves that copy without asking Forgejo, since pdf.js reads a PDF in several range requests. The
+     release is named after the commit that made it and its notes say «N pagine», which Lecta reads: the card shows
+     the date once, not in the title too. The release file is fetched from `/attachments/{uuid}` (the API's asset
+     route only describes it). The runner that compiles it has a Docker of its own (dind) on a network with Forgejo
+     only, without internet, its API on a unix socket the jobs can't reach: classmates who can push can push a
+     workflow. *Alternatives:* reading `dispensa/main.pdf` from the branch (keeps the LFS growth, no version to
+     show); Lecta compiling the LaTeX itself (the compile service was removed with the study text, DECISIONS 146);
+     linking to Forgejo instead of proxying (readers without an account couldn't open it); the runner on the host's
+     Docker socket (a workflow could reach the host).
