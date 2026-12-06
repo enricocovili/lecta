@@ -76,7 +76,7 @@ class FakeForgejo:
         r.commits.append({"message": message, "files": sorted(files), "author": {"name": "compagno"}, "sha": sha})
 
     # ---- as the dispensa workflow would: a release with files
-    def release(self, full_name: str, tag: str, files: dict[str, bytes], *, draft: bool = False, prerelease: bool = False) -> dict:
+    def release(self, full_name: str, tag: str, files: dict[str, bytes], *, draft: bool = False, prerelease: bool = False, body: str = "") -> dict:
         r = self.repos[full_name]
         rid = sum(len(x.releases) for x in self.repos.values()) + 1
         assets = []
@@ -85,7 +85,7 @@ class FakeForgejo:
             self.attachments[u] = data
             assets.append({"id": rid * 100 + len(assets), "name": name, "size": len(data), "uuid": u,
                            "browser_download_url": f"https://git.example.com/{full_name}/releases/download/{tag}/{name}"})
-        rel = {"id": rid, "tag_name": tag, "name": f"Dispensa {tag}", "draft": draft, "prerelease": prerelease,
+        rel = {"id": rid, "tag_name": tag, "name": f"Dispensa {tag}", "body": body, "draft": draft, "prerelease": prerelease,
                "created_at": f"2026-12-0{rid}T10:00:00Z", "published_at": f"2026-12-0{rid}T10:00:00Z", "assets": assets}
         r.releases.append(rel)
         return rel

@@ -5,6 +5,16 @@ import { Icon } from "./icons";
 import type { Dispensa } from "./types";
 import { useApi } from "./ui";
 
+/** What the dispensa is called: the release's name (the commit that made it), or its path in the repository. */
+export function dispensaTitle(d: Dispensa): string {
+  return d.title || d.file;
+}
+
+/** Where it comes from, for a tooltip: the release's tag, or the commit that last changed the file. */
+export function dispensaOrigin(d: Dispensa): string {
+  return d.source === "release" ? `Release ${d.version}` : `Commit ${d.version}, in ${d.title}`;
+}
+
 export function dispensaPdf(courseId: number, d: Dispensa, download = false): string {
   return `/api/courses/${courseId}/dispensa.pdf?v=${encodeURIComponent(d.id)}${download ? "&download=1" : ""}`;
 }
@@ -26,15 +36,11 @@ export default function CourseDispensa({ courseId }: { courseId: number }) {
               <Icon name="book" />
             </span>
             <div className="grow">
-              <a className="pg-row-title" href={`/admin/courses/${courseId}/dispensa`}>
-                {d.source === "release" ? d.title : d.file}
+              <a className="pg-row-title" href={`/admin/courses/${courseId}/dispensa`} title={dispensaOrigin(d)}>
+                {dispensaTitle(d)}
               </a>
-              <div className="pg-row-sub">
-                {[
-                  d.source === "release" ? `release ${d.version}` : `in ${d.title.replace(/\/[^/]*$/, "/")} · commit ${d.version}`,
-                  d.date && `del ${fmtDate(d.date, true)}`,
-                  fmtSize(d.size),
-                ]
+              <div className="pg-row-sub" title={dispensaOrigin(d)}>
+                {[d.date && fmtDate(d.date, true), d.pages && `${d.pages} pagine`, fmtSize(d.size)]
                   .filter(Boolean)
                   .join(" · ")}
               </div>

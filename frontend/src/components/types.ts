@@ -38,6 +38,7 @@ export interface Dispensa {
   title: string;
   date: string | null;
   size: number;
+  pages: number | null; // from the release's notes, when they say it
   file: string;
   url: string; // on Forgejo
 }

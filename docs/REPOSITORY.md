@@ -89,8 +89,8 @@ default), e.g. `FORGEJO__webhook__ALLOWED_HOST_LIST: lecta-frontend`.
 ## La dispensa
 
 A course's dispensa is the PDF compiled from the LaTeX in `dispensa/` of its repository. The course page shows it
-above the lessons, to whoever reads the course: title, release or commit, date and size, with «Apri», «Scarica» and the
-link to Forgejo; nothing when the course has no repository or the repository no PDF. «Apri» reads it in Lecta
+above the lessons, to whoever reads the course: its title (the release's name), date, pages and size, the release's tag
+or the commit in a tooltip, with «Apri», «Scarica» and the link to Forgejo; nothing when the course has no repository or the repository no PDF. «Apri» reads it in Lecta
 (`/admin/courses/{id}/dispensa`): its pages drawn by pdf.js like a lesson's slides, read-only, with the lesson's search
 (Ctrl+F) over their text, a page number to jump to, zoom, and back at the page last read on that device (kept in the
 browser; a zoom or a turned phone keeps the page being read).
@@ -103,7 +103,9 @@ course; `null` without one):
 2. else, while there is no release with a PDF, the first PDF in `dispensa/` on the default branch.
 
 The answer says where it came from (`source`: release | branch), the version (the tag, or the short commit that last
-changed the file), its title, date, size, file name, the link to it on Forgejo, and an `id` naming that version.
+changed the file), its title (the release's name, or the file's path), date, size, page count (`pages`: read from the
+release notes' «N pagine», which the workflow writes; null otherwise), file name, the link to it on Forgejo, and an `id`
+naming that version.
 
 `GET /api/courses/{id}/dispensa.pdf` serves the PDF (`?download=1` as an attachment). Readers may have no Forgejo
 account, so Lecta downloads it with its token and **keeps one copy per course**, under `DATA_DIR/dispensa/`, named after
@@ -117,8 +119,8 @@ gets the current one. A release's file is fetched from the web side (`/attachmen
 [`dispensa-workflow.yml`](dispensa-workflow.yml), committed to a course's repository as `.forgejo/workflows/dispensa.yml`
 (and Actions turned on for that repository: its settings → Units, or `has_actions: true`), compiles `dispensa/main.tex`
 with `latexmk -pdf` on every push to `main` that changes `dispensa/` (or by hand), then publishes a release
-`dispensa-YYYYMMDD-HHMMSS` with the PDF attached as `<repository>.pdf` and the commit's subject and page count as its
-notes, and deletes the releases of the dispensa beyond the last 10. It runs on a runner with the label `tex`: an image
+`dispensa-YYYYMMDD-HHMMSS` named after the commit's subject (what changed: Lecta shows the date apart), with the PDF
+attached as `<repository>.pdf` and «Commit abc1234, N pagine.» as its notes, and deletes the releases of the dispensa beyond the last 10. It runs on a runner with the label `tex`: an image
 with TeX Live, git, curl and python3. The runner has no internet, so the workflow uses no `uses:` actions: it clones
 through `$FORGEJO_INTERNAL_URL` (set by the runner) with the job's token, which may also create releases.
 

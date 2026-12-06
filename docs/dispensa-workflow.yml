@@ -52,8 +52,9 @@ jobs:
           tag = f"dispensa-{now:%Y%m%d-%H%M%S}"
           rel = call("POST", "/releases", {
               "tag_name": tag, "target_commitish": sha,
-              "name": f"Dispensa del {now:%d/%m/%Y %H:%M}",
-              "body": f"{subject}\n\nCommit {sha[:7]}, {pages} pagine.",
+              # Named after what changed (Lecta shows the date apart); the notes' «N pagine» is read by Lecta too.
+              "name": subject[:255] or "Dispensa",
+              "body": f"Commit {sha[:7]}, {pages} pagine.",
           })
           name = os.environ["GITHUB_REPOSITORY"].split("/")[-1] + ".pdf"
           boundary = uuid.uuid4().hex

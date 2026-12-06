@@ -2,7 +2,7 @@
 // are, read-only, with the lesson's search (Ctrl+F) over their text, and back at the page last read on this device.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { fmtDate, get } from "../lib/api";
-import { dispensaPdf } from "./CourseDispensa";
+import { dispensaOrigin, dispensaPdf, dispensaTitle } from "./CourseDispensa";
 import { Icon } from "./icons";
 import { bringIntoView, FindBar, selectedWords, SlideMarks, useLessonFind, type PageFind } from "./lessons/FindBar";
 import SlideView, { usePdfDoc, type PdfDoc } from "./lessons/SlideView";
@@ -126,13 +126,12 @@ function Reader({ courseId, courseName, d, doc, pdfError, back }: { courseId: nu
         <a className="btn ghost icon wsb-back" href={back} aria-label="Torna alla materia" title="Torna alla materia">
           <Icon name="arrow-left" />
         </a>
-        <span className="dsp-title" title={d.title}>
-          {d.source === "release" ? d.title : `Dispensa (${d.file})`}
+        <span className="dsp-title" title={`${dispensaTitle(d)} · ${dispensaOrigin(d)}`}>
+          {dispensaTitle(d)}
         </span>
         <span className="les-course muted small">{courseName}</span>
-        <span className="badge wsb-ro" title={d.source === "release" ? "La release da cui viene" : "Il commit che l’ha cambiata per ultimo"}>
-          {d.version}
-          {d.date ? ` · ${fmtDate(d.date)}` : ""}
+        <span className="badge wsb-ro" title={dispensaOrigin(d)}>
+          {d.date ? fmtDate(d.date, true) : d.version}
         </span>
         <span className="grow" />
         <a className="btn ghost" href={dispensaPdf(courseId, d, true)} data-testid="dispensa-download">

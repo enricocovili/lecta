@@ -20,6 +20,7 @@ from . import forgejo
 FOLDER = "dispensa"
 MAX_BYTES = 200 * 1024 * 1024  # Forgejo's LFS limit on this server; a PDF larger than that isn't one to show
 _SAFE = re.compile(r"[^A-Za-z0-9_.-]")
+_PAGES = re.compile(r"\b(\d{1,5}) pagine\b")  # in the release notes the dispensa workflow writes
 
 
 class DispensaError(ValueError):
@@ -34,6 +35,7 @@ class Dispensa:
     title: str  # the release's name, or the file's path
     date: str | None  # when the release was published, or the file committed (ISO)
     size: int
+    pages: int | None  # from the release notes («124 pagine»), when they say it
     file: str  # the PDF's name
     url: str  # where it is on Forgejo (the public address)
     _download: str = ""  # the release file's uuid, or the path on the branch
@@ -47,6 +49,11 @@ def _first_pdf(items: list[dict[str, Any]]) -> dict[str, Any] | None:
     return pdfs[0] if pdfs else None
 
 
+def _pages(notes: str) -> int | None:
+    m = _PAGES.search(notes)
+    return int(m[1]) if m else None
+
+
 async def find(client: forgejo.Client, full_name: str) -> Dispensa | None:
     """Where the course's dispensa is now, or None."""
     rel = await client.latest_release(full_name)
@@ -54,7 +61,7 @@ async def find(client: forgejo.Client, full_name: str) -> Dispensa | None:
         return Dispensa(
             id=f"r{rel['id']}-a{asset['id']}", source="release", version=rel.get("tag_name") or "",
             title=rel.get("name") or rel.get("tag_name") or "", date=rel.get("published_at") or rel.get("created_at"),
-            size=int(asset.get("size") or 0), file=asset["name"],
+            size=int(asset.get("size") or 0), pages=_pages(rel.get("body") or ""), file=asset["name"],
             url=client.cfg.link(f"{full_name}/releases/tag/{rel.get('tag_name', '')}"), _download=asset["uuid"],
         )
     listing = await client.contents(full_name, FOLDER)
@@ -65,7 +72,7 @@ async def find(client: forgejo.Client, full_name: str) -> Dispensa | None:
     sha = (commit or {}).get("sha") or ""
     return Dispensa(
         id=f"b{item['sha']}", source="branch", version=sha[:7], title=item["path"],
-        date=((commit or {}).get("commit") or {}).get("author", {}).get("date"), size=int(item.get("size") or 0),
+        date=((commit or {}).get("commit") or {}).get("author", {}).get("date"), size=int(item.get("size") or 0), pages=None,
         file=item["name"], url=client.cfg.link(f"{full_name}/src/branch/main/{item['path']}"), _download=item["path"],
     )
 

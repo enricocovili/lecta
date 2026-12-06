@@ -58,6 +58,7 @@ async def test_the_pdf_in_dispensa_until_there_is_a_release(admin, fake, course)
     assert d["source"] == "branch" and d["file"] == "main.pdf" and d["title"] == "dispensa/main.pdf"
     assert d["version"] == sha[:7] and d["date"] == "2026-12-01T09:00:00Z"
     assert d["size"] == len(PDF_BRANCH)  # the real file, not its LFS pointer
+    assert d["pages"] is None
     assert d["url"] == "https://git.example.com/appunti/segnali/src/branch/main/dispensa/main.pdf"
     r = await admin.get(f"/api/courses/{course['id']}/dispensa.pdf")
     assert r.status_code == 200 and r.content == PDF_BRANCH
@@ -74,12 +75,13 @@ async def test_the_latest_release_comes_first(admin, fake, course):  # noqa: F81
     fake.commit("appunti/segnali", {"dispensa/main.pdf": PDF_BRANCH})
     old = (await admin.get(f"/api/courses/{course['id']}/dispensa")).json()
     assert (await admin.get(f"/api/courses/{course['id']}/dispensa.pdf")).content == PDF_BRANCH
-    fake.release("appunti/segnali", "dispensa-1", {"log.txt": b"ok", "segnali.pdf": PDF_RELEASE, "z.pdf": b"%PDF-z"})
+    fake.release("appunti/segnali", "dispensa-1", {"log.txt": b"ok", "segnali.pdf": PDF_RELEASE, "z.pdf": b"%PDF-z"}, body="Commit abc1234, 124 pagine.")
     fake.release("appunti/segnali", "dispensa-2-prova", {"segnali.pdf": b"%PDF-pre"}, prerelease=True)
     fake.release("appunti/segnali", "dispensa-3-bozza", {"segnali.pdf": b"%PDF-draft"}, draft=True)
     d = (await admin.get(f"/api/courses/{course['id']}/dispensa")).json()
     assert d["source"] == "release" and d["version"] == "dispensa-1" and d["title"] == "Dispensa dispensa-1"
     assert d["file"] == "segnali.pdf" and d["size"] == len(PDF_RELEASE) and d["date"] == "2026-12-01T10:00:00Z"
+    assert d["pages"] == 124  # from the notes the workflow writes
     assert d["url"] == "https://git.example.com/appunti/segnali/releases/tag/dispensa-1"
     # The new version is downloaded once and replaces the copy of the older one.
     n = downloads(fake)
@@ -95,6 +97,7 @@ async def test_the_latest_release_comes_first(admin, fake, course):  # noqa: F81
 @pytest.mark.asyncio
 async def test_a_file_that_is_not_a_pdf(admin, fake, course):  # noqa: F811
     fake.release("appunti/segnali", "dispensa-1", {"segnali.pdf": b"<html>login</html>"})
+    assert (await admin.get(f"/api/courses/{course['id']}/dispensa")).json()["pages"] is None  # notes without «N pagine»
     r = await admin.get(f"/api/courses/{course['id']}/dispensa.pdf")
     assert r.status_code == 422 and "non è un PDF" in r.json()["detail"]
 
